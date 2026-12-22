@@ -1,0 +1,56 @@
+[project]
+name = "perflab"
+version = "0.1.0"
+description = "Performance engineering lab: exploration Trials, controlled Experiments and Runs, and falsifiable Claims and Witnesses."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.14"
+dependencies = [
+    "benchexec>=3.30",
+    "cyclopts>=3.0",
+    "filecheck>=1.0",
+    "numpy>=2.3",
+    "polars>=2.1",
+    "pydantic>=2.12",
+    "scipy>=1.18",
+]
+
+[project.scripts]
+perflab = "perflab.__main__:main"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.170",
+    "pytest>=9.2",
+    "pytest-xdist>=3.8",
+    "ruff==0.17.7",
+    "ty==1.4.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.8,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv]
+required-version = ">=0.13.8"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",
+    "I",
+    "UP",
+    "B",
+    "SIM",
+    "RUF",
+    "PT",
+    "NPY",
+    "PERF",
+]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+addopts = ["-n", "auto", "--strict-markers", "--strict-config"]
+testpaths = ["tests"]

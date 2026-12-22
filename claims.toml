@@ -1,0 +1,15 @@
+[claims.order_gap]
+text = "Summing the matrix in column order is several times slower than in row order."
+kind = "ratio"
+change = "order"
+experiment = "order"
+of = "cols"
+to = "rows"
+band = { low = 3, high = 30 }
+
+[claims.order_misses]
+text = "Column order misses the last-level cache more often per item than row order."
+kind = "order"
+experiment = "order"
+metric = "llc"
+series = ["rows", "cols"]

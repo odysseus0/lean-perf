@@ -1,0 +1,13 @@
+[witnesses.vectorized_rows]
+claim = "At -O2, clang vectorizes the row-order loop and not the column-order one, so part of the gap is vectorization, not only the cache"
+section = "Plot 1, threats to validity"
+command = ["clang", "-O2", "-S", "-emit-llvm", "-o", "-", "toy/sum.c"]
+sources = ["toy/sum.c"]
+select = ['^define .*@sum_rows\(', '^define .*@sum_cols\(']
+check = '''
+CHECK-LABEL: @sum_rows(
+CHECK: load <{{[0-9]+}} x i32>
+CHECK-LABEL: @sum_cols(
+CHECK-NOT: load <{{[0-9]+}} x i32>
+CHECK: ret i64
+'''
