@@ -33,7 +33,7 @@ interval 0.93 to 0.95).
 
 ## What each Lean cost came to
 
-The sizes here of the [general costs](../references/lean-costs.md), in ns a
+The sizes here of the [general costs](../skills/lean-perf/references/lean-costs.md), in ns a
 state unless the row says otherwise. They belong to this program. The last
 column names entries in the repository's `claims.toml` and `receipts.toml`.
 

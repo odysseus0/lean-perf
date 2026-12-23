@@ -85,7 +85,7 @@ updates copy it, even with one reference left.
 
 ## What this rests on
 
-The [model checker](../case-studies/lean-model-checker.md#what-each-lean-cost-came-to)
+The [model checker](https://github.com/odysseus0/lean-perf/blob/main/docs/lean-model-checker.md#what-each-lean-cost-came-to)
 ran into all five; its page has the size of each and the compiler output. The
 copying and the loop allocations also turned up in
 [LambdaClass's compiler](https://blog.lambdaclass.com/leanprof-profiling-lean-4-programs-and-proofs).

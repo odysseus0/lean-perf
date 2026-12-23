@@ -35,8 +35,10 @@ Report what you tried and dropped too.
   the December 2026 compiler, so trust the generated code over it.
 - [references/tooling.md](references/tooling.md): how to print each stage from
   Lean to assembly.
-- `lean-perf --help`: the measuring tool. `quick` and `compare` give a ratio
-  with its interval, `run` a careful experiment with hardware counters, and
-  `check` fails when a stated number or a statement about compiler output stops
-  being true. [README.md](README.md) has the commands and
-  [GLOSSARY.md](GLOSSARY.md) the tool's terms.
+- `lean-perf --help`: the measuring tool, installed with
+  `uv tool install git+https://github.com/odysseus0/lean-perf`. `quick` and `compare`
+  give a ratio with its interval, `run` a careful experiment with hardware
+  counters, and `check` fails when a stated number or a statement about
+  compiler output stops being true. Its [README](https://github.com/odysseus0/lean-perf)
+  has the commands and its
+  [glossary](https://github.com/odysseus0/lean-perf/blob/main/docs/GLOSSARY.md) the terms.

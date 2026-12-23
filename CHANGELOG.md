@@ -6,15 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- [Where compiled Lean is slow today](references/lean-costs.md), with the sizes
+- [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md), with the sizes
   measured in the case study.
 - `lean-perf compare <base> <new>` gives the ratio of two quick Runs with its
   95% interval, and calls it `lower`, `higher` or `inconclusive`.
 - `lean-perf check --strict` also fails when a Claim or Witness is MISSING.
-- A [case study](case-studies/lean-model-checker.md) with measured results.
+- A [case study](docs/lean-model-checker.md) with measured results.
 
 ### Changed
 
+- The skill lives in `skills/lean-perf/`, so installing it copies three files
+  and not the whole package. The glossary, design and case study are in `docs/`.
 - The skill states what a result must satisfy and leaves the search to the
   agent. It used to prescribe a fixed loop, records and an order of fixes.
 - Renamed from perflab to lean-perf: the command is `lean-perf`, the Python

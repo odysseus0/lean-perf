@@ -20,7 +20,7 @@ A model checker written in Lean 4, every version checked to find the same
 | Search and array proved correct | **97.2** | 4.3 |
 
 With batching added, it is on par with safe Rust of the same design.
-[The case study](case-studies/lean-model-checker.md) has the intervals, the
+[The case study](docs/lean-model-checker.md) has the intervals, the
 limits and the raw data. It is the only case study so far.
 
 ## Install
@@ -83,7 +83,7 @@ found about Lean, and leaves the search to it.
 
 - **Checks.** Same output, a gain that survives a second set of runs, and
   explanations confirmed in the compiler's own output.
-- **Facts.** [Where compiled Lean is slow today](references/lean-costs.md): data
+- **Facts.** [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md): data
   behind pointers, hidden copies, abstractions the compiler leaves in, `Nat`
   arithmetic, and threads that write to what they only read.
 - **Tool.** `quick` and `compare` for a fast answer; `run` for interleaved
@@ -98,13 +98,10 @@ also need to know why one is faster, and to have that stay checkable.
 
 | Path | Purpose |
 |---|---|
-| [`SKILL.md`](SKILL.md) | What a result must satisfy |
-| [`references/lean-costs.md`](references/lean-costs.md) | Where compiled Lean is slow today |
-| [`references/tooling.md`](references/tooling.md) | How to see each stage from Lean to assembly |
-| [`case-studies/`](case-studies/) | Measured results |
+| [`skills/lean-perf/`](skills/lean-perf/SKILL.md) | The skill, with [Lean's costs](skills/lean-perf/references/lean-costs.md) and [how to see each compiler stage](skills/lean-perf/references/tooling.md) |
+| [`src/lean_perf/`](src/lean_perf/) | The command-line tool |
 | [`examples/toy/`](examples/toy/) | The experiment the quickstart runs |
-| [`GLOSSARY.md`](GLOSSARY.md) | The terms the tool uses |
-| [`CHANGELOG.md`](CHANGELOG.md) | What changed |
+| [`docs/`](docs/) | The [case study](docs/lean-model-checker.md), the [glossary](docs/GLOSSARY.md) and the [design](docs/DESIGN.md) |
 
 ## License
 
