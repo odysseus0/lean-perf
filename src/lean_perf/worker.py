@@ -12,7 +12,7 @@ from dataclasses import asdict
 from benchexec import container
 from benchexec.runexecutor import RunExecutor
 
-from perflab.execute import runexec_once
+from lean_perf.execute import runexec_once
 
 
 def main() -> None:

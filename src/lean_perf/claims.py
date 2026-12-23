@@ -7,9 +7,9 @@ from dataclasses import dataclass
 
 import polars as pl
 
-from perflab.models import Claim
-from perflab.stats import median, ratio
-from perflab.summary import values
+from lean_perf.models import Claim
+from lean_perf.stats import median, ratio
+from lean_perf.summary import values
 
 
 @dataclass(frozen=True)

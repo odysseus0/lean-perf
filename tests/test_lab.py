@@ -5,12 +5,12 @@ import subprocess
 import sys
 from pathlib import Path
 
-from perflab.models import Preflight, Run, Trial
+from lean_perf.models import Run, Trial
 
 
 def run_cli(root: Path, *args: str) -> str:
     proc = subprocess.run(
-        [sys.executable, "-m", "perflab", "--root", str(root), *args],
+        [sys.executable, "-m", "lean_perf", "--root", str(root), *args],
         capture_output=True,
         text=True,
         check=True,
@@ -33,7 +33,6 @@ def test_idempotent_quick_run_dag_and_revert_patch(tmp_path: Path) -> None:
     assert (root / "witnesses.toml").is_file()
     assert not (root / "perf" / "witnesses.toml").exists()
     assert (root / "perf" / "ledger.jsonl").is_file()
-    assert (root / "perf" / "model.md").is_file()
 
     run_cli(root, "witnesses")
     run_cli(root, "check")
@@ -59,16 +58,19 @@ def test_idempotent_quick_run_dag_and_revert_patch(tmp_path: Path) -> None:
         "--",
         sys.executable,
         "-c",
-        "print('ns=999.0')",
+        "print('ns=62.8')",
     )
     assert r1 == r2
+    r3 = run_cli(root, "quick", "--experiment", "tpc8", "--", sys.executable, "-c", "print('ns=9')")
+    r3_run = Run.model_validate_json((root / "perf" / "runs" / f"{r3}.json").read_text())
+    assert r3_run.samples[0].output["ns"] == "9"
 
     run_data = Run.model_validate_json((root / "perf" / "runs" / f"{r1}.json").read_text())
     assert run_data.schema_version == 1
     assert run_data.tier == "quick"
     assert run_data.experiment == "tpc8"
     assert run_data.dirty is False
-    assert run_data.samples[0].output["ns"] == "62.8"
+    assert [x.output["ns"] for x in run_data.samples] == ["62.8"] * 5
     assert float(run_data.samples[0].executor["wall_ns"]) > 0
 
     r_other = run_cli(
@@ -128,38 +130,12 @@ def test_idempotent_quick_run_dag_and_revert_patch(tmp_path: Path) -> None:
     assert "tpc8,german33" in table
     assert base_sha[:7] in table
 
-    run_cli(
-        root,
-        "preflight",
-        "--oracle",
-        "true",
-        "--workload",
-        "tpc8",
-        "--observability",
-        "perf,lcnf,c",
-        "--bottleneck",
-        "memory-bound",
-        "--heldout",
-        "german33,paxos",
-        "--budget",
-        "10 trials; stop after 3 <3%",
-    )
-    preflight_path = root / "perf" / "preflight.json"
-    assert preflight_path.exists()
-    preflight = Preflight.model_validate_json(preflight_path.read_text())
-    assert preflight.schema_version == 1
-    assert preflight.oracle == "true"
-    assert preflight.workload == "tpc8"
-    assert preflight.observability == "perf,lcnf,c"
-    assert preflight.bottleneck == "memory-bound"
-    assert preflight.heldout == "german33,paxos"
-    assert preflight.budget == "10 trials; stop after 3 <3%"
     before_runs = set((root / "perf" / "runs").glob("*.json"))
     bad = subprocess.run(
         [
             sys.executable,
             "-m",
-            "perflab",
+            "lean_perf",
             "--root",
             str(root),
             "quick",
@@ -182,7 +158,7 @@ def test_idempotent_quick_run_dag_and_revert_patch(tmp_path: Path) -> None:
         [
             sys.executable,
             "-m",
-            "perflab",
+            "lean_perf",
             "--root",
             str(root),
             "quick",
@@ -208,7 +184,7 @@ def test_idempotent_quick_run_dag_and_revert_patch(tmp_path: Path) -> None:
         [
             sys.executable,
             "-m",
-            "perflab",
+            "lean_perf",
             "--root",
             str(root),
             "quick",

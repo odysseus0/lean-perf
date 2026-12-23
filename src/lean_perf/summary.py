@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import polars as pl
 
-from perflab.models import Experiments, Run, Sample
-from perflab.stats import Estimate, median
+from lean_perf.models import Experiments, Run, Sample
+from lean_perf.stats import Estimate, median
 
 
 def number(text: str | None) -> float | None:

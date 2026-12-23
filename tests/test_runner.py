@@ -5,11 +5,11 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from perflab.claims import check, counts
-from perflab.execute import Outcome
-from perflab.models import Claim, Experiments, IdleCheck, Machine
-from perflab.runner import run
-from perflab.summary import frame
+from lean_perf.claims import check, counts
+from lean_perf.execute import Outcome
+from lean_perf.models import Claim, Experiments, IdleCheck, Machine
+from lean_perf.runner import run
+from lean_perf.summary import frame
 
 UNCHECKED = lambda: IdleCheck(time="t", checked=False)  # noqa: E731
 MACHINE = Machine(name="test", cpu="", cores=4, kernel="", toolchains={})

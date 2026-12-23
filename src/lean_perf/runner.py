@@ -7,10 +7,10 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
-from perflab.execute import Executor
-from perflab.idle import wait_idle
-from perflab.models import Experiments, IdleCheck, Machine, Run, Sample
-from perflab.plan import orders
+from lean_perf.execute import Executor
+from lean_perf.idle import wait_idle
+from lean_perf.models import Experiments, IdleCheck, Machine, Run, Sample
+from lean_perf.plan import orders
 
 
 def cores_for(k: int) -> list[int]:

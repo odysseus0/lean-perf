@@ -258,19 +258,6 @@ class Run(Frozen):
     idle: list[IdleCheck] = Field(default_factory=list)
 
 
-class Preflight(Frozen):
-    """Step 0 exploration preconditions recorded in perf/preflight.json."""
-
-    schema_version: int = 1
-    timestamp_utc: str
-    oracle: str
-    workload: str
-    observability: str
-    bottleneck: str
-    heldout: str = ""
-    budget: str = ""
-
-
 class Trial(Frozen):
     """One exploration Trial recorded as a line in perf/ledger.jsonl."""
 

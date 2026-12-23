@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from perflab.idle import busy_processes, cpu_totals, proc_ticks
+from lean_perf.idle import busy_processes, cpu_totals, proc_ticks
 
 jiffies = st.lists(st.integers(0, 10**9), min_size=8, max_size=10)
 

@@ -1,5 +1,5 @@
 [programs]
-sum = { build = ["cc", "-O2", "-o", "{out}", "toy/sum.c"], out = "build/sum", sources = ["toy/sum.c"] }
+sum = { build = ["cc", "-O2", "-o", "{out}", "sum.c"], out = "build/sum", sources = ["sum.c"] }
 
 [factors]
 sum = { lang = "c", opt = "O2" }

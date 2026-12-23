@@ -19,8 +19,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from perflab.build import digest, first_line, sh
-from perflab.models import Witness
+from lean_perf.build import digest, first_line, sh
+from lean_perf.models import Witness
 
 
 def excerpt(text: str, select: list[str], end: str) -> str:
@@ -71,7 +71,7 @@ class Verdict:
 
 def check(witness: Path, w: Witness) -> Verdict:
     if not witness.exists():
-        return Verdict("MISSING", f"no {witness.name}; run `perflab witnesses`")
+        return Verdict("MISSING", f"no {witness.name}; run `lean-perf witnesses`")
     with tempfile.TemporaryDirectory() as tmp:
         directives = Path(tmp) / "directives.check"
         directives.write_text(w.check)

@@ -20,13 +20,13 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-from perflab.models import IdleCheck
+from lean_perf.models import IdleCheck
 
 PROC = Path("/proc")
 IDLE_BUSY = 0.10
 PROC_BUSY = 0.02
 WINDOW = 1.0
-LOCK = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "perflab.lock"
+LOCK = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / "lean_perf.lock"
 
 
 def cpu_totals(stat: str) -> tuple[int, int, int]:
@@ -85,6 +85,19 @@ def sample(skip: set[int], seconds: float = WINDOW) -> IdleCheck:
     )
 
 
+def observe(log: Callable[[str], None] = print) -> IdleCheck:
+    """Sample once and never wait: an unisolated Run records the load instead of refusing it.
+
+    A laptop, or the VM a coding agent itself runs in, may never be idle.
+    """
+    if not (PROC / "stat").exists():
+        return IdleCheck(time=datetime.now(UTC).isoformat(timespec="seconds"), checked=False)
+    s = sample({os.getpid()})
+    if s.busy >= IDLE_BUSY or s.processes:
+        log(f"machine not idle, measuring anyway: busy {s.busy:.2f} cores")
+    return s
+
+
 def wait_idle(timeout: float, log: Callable[[str], None] = print) -> IdleCheck:
     """Sample until the machine is idle; raise SystemExit after `timeout` seconds."""
     if not (PROC / "stat").exists():
@@ -99,7 +112,11 @@ def wait_idle(timeout: float, log: Callable[[str], None] = print) -> IdleCheck:
             raise SystemExit(
                 f"machine not idle after {timeout:.0f}s: busy {s.busy:.2f} cores, {s.processes}"
             )
-        log(f"waiting for an idle machine: busy {s.busy:.2f} cores, {s.processes}")
+        left = max(deadline - time.monotonic(), 0)
+        log(
+            f"waiting for an idle machine: busy {s.busy:.2f} cores, {s.processes}; "
+            f"stops in {left:.0f}s, or use --unisolated to measure anyway"
+        )
         time.sleep(5)
 
 
@@ -110,5 +127,5 @@ def exclusive(path: Path = LOCK) -> Generator[None]:
         try:
             fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            raise SystemExit(f"another perflab run holds {path}") from None
+            raise SystemExit(f"another lean-perf run holds {path}") from None
         yield

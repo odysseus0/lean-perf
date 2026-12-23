@@ -2,7 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from perflab.witnesses import excerpt
+from lean_perf.witnesses import excerpt
 
 IR = """; ModuleID = 'sum.c'
 define i64 @f(ptr %0) {

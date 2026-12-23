@@ -5,7 +5,9 @@ change = "order"
 experiment = "order"
 of = "cols"
 to = "rows"
-band = { low = 3, high = 30 }
+# This runs on any reader's machine, so only the floor is the claim. The ceiling is one full
+# memory access per item (about 100 ns) over a vectorized sum (about 0.1 ns); past it, suspect the run.
+band = { low = 3, high = 1000 }
 
 [claims.order_misses]
 text = "Column order misses the last-level cache more often per item than row order."

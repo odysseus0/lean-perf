@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
-from perflab.parse import pairs, perf_csv
+from lean_perf.parse import pairs, perf_csv
 
 KEPT = ("PATH", "HOME", "LANG")
 
@@ -54,7 +54,7 @@ def worker_argv() -> list[str]:
     other process; a transient scope with Delegate=yes, holding only the
     worker, is that.
     """
-    argv = [sys.executable, "-m", "perflab.worker"]
+    argv = [sys.executable, "-m", "lean_perf.worker"]
     if sys.platform != "linux":
         return argv
     return [

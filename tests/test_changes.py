@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from perflab.models import Claims, Experiments
+from lean_perf.models import Claims, Experiments
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1] / "examples" / "toy"
 EXPERIMENTS = Experiments.load(ROOT / "experiments.toml")
 RATIOS = {
     cid: c for cid, c in Claims.load(ROOT / "claims.toml").claims.items() if c.kind == "ratio"

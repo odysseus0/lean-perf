@@ -1,4 +1,4 @@
-"""perflab: exploration Trials, controlled Experiments and Runs, Claims and Witnesses."""
+"""lean-perf: exploration Trials, controlled Experiments and Runs, Claims and Witnesses."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from typing import Annotated, Literal
 
 from cyclopts import App, Parameter
 
-from perflab import build, claims, execute, idle, lab, runner, summary, witnesses
-from perflab.models import Claims, Experiments, Run, Witnesses
+from lean_perf import build, claims, execute, idle, lab, runner, summary, witnesses
+from lean_perf.models import Claims, Experiments, Run, Witnesses
 
 app = App(
-    name="perflab",
+    name="lean-perf",
     help="Performance engineering lab: exploration Trials, controlled Experiments and Runs, Claims and Witnesses.",
 )
 
@@ -51,36 +51,6 @@ def cmd_init() -> int:
     return lab.cmd_init(_ctx.root)
 
 
-@app.command(name="preflight", group="Exploration")
-def cmd_preflight(
-    *,
-    oracle: Annotated[str, Parameter(help="equivalence oracle command")],
-    workload: Annotated[str, Parameter(help="target workload description")],
-    observability: Annotated[str, Parameter(help="tools/IR layers available")],
-    bottleneck: Annotated[str, Parameter(help="initial bottleneck / sparsity check")],
-    heldout: Annotated[
-        str,
-        Parameter(
-            help="frozen held-out workloads/scales touched only at final gate (generalization check)"
-        ),
-    ] = "",
-    budget: Annotated[
-        str,
-        Parameter(help="stopping rule / budget (e.g. '10 trials or 2h; stop after 3 <3%')"),
-    ] = "",
-) -> int:
-    """Record Step 0 preconditions in perf/preflight.json."""
-    return lab.cmd_preflight(
-        _ctx.root,
-        oracle=oracle,
-        workload=workload,
-        observability=observability,
-        bottleneck=bottleneck,
-        heldout=heldout,
-        budget=budget,
-    )
-
-
 @app.command(name="quick", group="Exploration")
 def cmd_quick(
     *cmd: str,
@@ -89,24 +59,39 @@ def cmd_quick(
         str,
         Parameter(help="optional equivalence oracle shell command; must exit 0 before measuring"),
     ] = "",
+    rounds: Annotated[int, Parameter(help="times to run the command")] = 5,
     timeout: Annotated[
         float,
-        Parameter(help="safety ceiling in seconds per quick screen (0 disables)"),
+        Parameter(help="safety ceiling in seconds for all rounds together (0 disables)"),
     ] = 120.0,
     force: Annotated[
         bool,
-        Parameter(negative="", help="ignore cached Run for same (commit, experiment)"),
+        Parameter(negative="", help="ignore the cached Run of the same commit and command"),
     ] = False,
 ) -> int:
-    """Run a fast VoI screen and write perf/runs/<run_id>.json."""
+    """Time a command a few times and write perf/runs/<run_id>.json."""
     return lab.cmd_quick(
         _ctx.root,
         experiment=experiment,
         cmd=cmd,
         oracle=oracle,
+        rounds=rounds,
         timeout=timeout,
         force=force,
     )
+
+
+@app.command(name="compare", group="Exploration")
+def cmd_compare(
+    base: str,
+    new: str,
+    *,
+    metric: Annotated[
+        str, Parameter(help="`wall`, or a numeric key=value the program prints (lower is better)")
+    ] = "wall",
+) -> int:
+    """Ratio of two quick Runs with its 95% interval, and whether it excludes 1."""
+    return lab.cmd_compare(_ctx.root, base, new, metric=metric)
 
 
 @app.command(name="record", group="Exploration")
@@ -114,7 +99,7 @@ def cmd_record(
     *,
     run: Annotated[
         list[str],
-        Parameter(help="one or more run_ids from `perflab quick` (repeatable)"),
+        Parameter(help="one or more run_ids from `lean-perf quick` (repeatable)"),
     ],
     hypothesis: Annotated[str, Parameter(help="hypothesis tested by this Trial")],
     decision: Annotated[
@@ -166,7 +151,10 @@ def cmd_run(
     ] = False,
     idle_timeout: Annotated[
         float,
-        Parameter(help="seconds to wait for an idle machine before a round, then stop"),
+        Parameter(
+            help="seconds to wait for an idle machine before a round, then stop; "
+            "--unisolated records the load and never waits"
+        ),
     ] = 600.0,
 ) -> int:
     """Build, then measure Experiments in interleaved rounds."""
@@ -192,7 +180,7 @@ def cmd_run(
                 executor,
                 seed=seed,
                 rounds=rounds,
-                idle=lambda: idle.wait_idle(idle_timeout),
+                idle=idle.observe if unisolated else lambda: idle.wait_idle(idle_timeout),
             )
             path = results / f"{name}-{res.started.replace(':', '')}.json"
             path.write_text(res.model_dump_json(indent=1))
@@ -239,8 +227,10 @@ def cmd_witnesses(*ids: str) -> int:
     return 0
 
 
-def check(root: Path, results: Path, experiments: Experiments | None) -> int:
-    failed = 0
+def check(
+    root: Path, results: Path, experiments: Experiments | None, *, strict: bool = False
+) -> int:
+    failed = missing = 0
     frames = {}
     if experiments is not None:
         for name, e in experiments.experiments.items():
@@ -270,23 +260,32 @@ def check(root: Path, results: Path, experiments: Experiments | None) -> int:
             )
             v = claims.check(c, frames.get(c.experiment), exact)
             failed += v.status == "FAIL"
+            missing += v.status == "MISSING"
             print(f"{v.status:7} {cid}: {v.detail}")
     witnesses_path = root / "witnesses.toml"
     if witnesses_path.exists():
         for wid, w in Witnesses.load(witnesses_path).witnesses.items():
             wv = witnesses.check(root / "results" / "witnesses" / f"{wid}.txt", w)
             failed += wv.status == "FAIL"
+            missing += wv.status == "MISSING"
             print(f"{wv.status:7} witness {wid}: {wv.detail}")
-    return 1 if failed else 0
+    if missing:
+        print(f"{missing} not measured here: MISSING is not a pass (--strict fails on it)")
+    return 1 if failed or (strict and missing) else 0
 
 
 @app.command(name="check", group="Verification")
-def cmd_check() -> int:
+def cmd_check(
+    *,
+    strict: Annotated[
+        bool, Parameter(negative="", help="also exit 1 when a Claim or Witness is MISSING")
+    ] = False,
+) -> int:
     """Check counts, Claims and Witnesses; exit 1 on any FAIL."""
     exp_path = _ctx.root / "experiments.toml"
     experiments = Experiments.load(exp_path) if exp_path.exists() else None
     results = _ctx.root / "results" / _ctx.machine
-    return check(_ctx.root, results, experiments)
+    return check(_ctx.root, results, experiments, strict=strict)
 
 
 def main(argv: list[str] | None = None) -> int:

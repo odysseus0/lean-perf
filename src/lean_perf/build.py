@@ -8,7 +8,7 @@ import platform
 import subprocess
 from pathlib import Path
 
-from perflab.models import Experiments, Machine, Program
+from lean_perf.models import Experiments, Machine, Program
 
 
 def sh(argv: list[str], cwd: Path) -> str:

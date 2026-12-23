@@ -1,25 +1,21 @@
-# Performance Engineering (`perflab`)
+# Performance Engineering (`lean-perf`)
 
-Ubiquitous language for controlled performance optimization, reproducible measurement, and falsifiable verification across the `perf-engineering` skill and `perflab` package.
+Ubiquitous language for controlled performance optimization, reproducible measurement, and falsifiable verification across the `lean-perf` skill and `lean-perf` package.
 
 ## Context Map
 
-- **Exploration**: maintains the living **Cost Model** (`perf/model.md`) and navigates the design space of code changes, hypotheses, and decisions as an append-only DAG of **Trials**.
+- **Exploration**: an optional log of what was tried, an append-only DAG of **Trials**.
 - **Measurement**: executes controlled comparisons (Experiments) and records immutable raw Runs with machine, toolchain, and source provenance.
 - **Verification**: gates performance and mechanism assertions (Claims and Witnesses) against measured Runs and captured compiler output.
 
 ### Relationships
 
-- **Exploration → Measurement**: the Cost Model proposes the next crucial Trial, which triggers a quick or gated Run (`perflab quick` or `perflab run`) and records its commit SHA (and plain-text `.patch` on revert) alongside the Run ID; the resulting Run and Witness prune falsified hypotheses and update the Cost Model in place.
+- **Exploration → Measurement**: a Trial names the quick Runs that decided it, their commit, and on revert a plain-text `.patch`.
 - **Measurement → Verification**: Claims evaluate statistical bands and invariants over an Experiment's Runs; Witnesses verify the compiler output emitted for the same sources.
 
 ## Language
 
 ### Exploration
-
-**Cost Model**:
-The living, in-place working model of where execution cost sits across bottleneck regimes (`perf/model.md`), holding the current breakdown against the Speed-of-Light bound, the ranked queue of planned Trials, and pointers to falsified hypotheses (Platt's Strong Inference).
-_Avoid_: Roadmap, notes, backlog, scratchpad
 
 **Trial**:
 One node in the exploration DAG (`perf/ledger.jsonl`, plus a plain-text `perf/patches/<run_id>.patch` on revert or `--save-patch`), recording `parents`, `commit`, `hypothesis`, `decision` (`keep|revert|inconclusive`), and `learned`.
@@ -32,7 +28,7 @@ A declarative controlled comparison in `experiments.toml` specifying variants (p
 _Avoid_: Benchmark suite, config, table, figure
 
 **Run**:
-One immutable raw measurement record (`results/<machine>/<experiment>-*.json` for gated interleaved Experiments, or `perf/runs/<run_id>.json` for fast `perflab quick` screens) carrying machine, toolchain, and source SHA-256 provenance.
+One immutable raw measurement record (`results/<machine>/<experiment>-*.json` for gated interleaved Experiments, or `perf/runs/<run_id>.json` for fast `lean-perf quick` screens) carrying machine, toolchain, and source SHA-256 provenance.
 _Avoid_: Sample, execution, measurement, result file
 
 ### Verification

@@ -1,7 +1,7 @@
 [project]
-name = "perflab"
+name = "lean-perf"
 version = "0.1.0"
-description = "Performance engineering lab: exploration Trials, controlled Experiments and Runs, and falsifiable Claims and Witnesses."
+description = "Low-level optimization lab for Lean 4 programs: exploration Trials, controlled Experiments and Runs, and falsifiable Claims and Witnesses."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.14"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-perflab = "perflab.__main__:main"
+lean-perf = "lean_perf.__main__:main"
 
 [dependency-groups]
 dev = [

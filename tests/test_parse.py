@@ -1,7 +1,7 @@
 from hypothesis import given
 from hypothesis import strategies as st
 
-from perflab.parse import pairs, perf_csv
+from lean_perf.parse import pairs, perf_csv
 
 events = st.dictionaries(
     st.from_regex(r"[a-z][a-z0-9-]{0,12}:u", fullmatch=True),

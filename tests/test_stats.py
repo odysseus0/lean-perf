@@ -2,8 +2,8 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from perflab.plan import orders
-from perflab.stats import median, ratio
+from lean_perf.plan import orders
+from lean_perf.stats import median, ratio
 
 times = st.lists(st.floats(1, 1e6, allow_nan=False), min_size=2, max_size=12)
 bootstrap_is_slow = settings(deadline=None, max_examples=30)
