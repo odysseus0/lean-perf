@@ -1,0 +1,12 @@
+[witnesses.table_still_held]
+claim = "tallyEager takes a second reference to the table right before writing it, because one branch still returns the old record"
+module = "Tally"
+functions = ["tallyEager"]
+sources = ["Tally.lean", "lean-toolchain"]
+check = '''
+CHECK-LABEL: def tallyEager
+CHECK: let [[TABLE:x_[0-9]+]] : obj := proj[0] x_1;
+CHECK: inc [[TABLE]];
+CHECK-NEXT: ByteArray.set! [[TABLE]]
+CHECK: jmp block_1 x_1
+'''

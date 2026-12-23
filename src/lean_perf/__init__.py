@@ -1,1 +1,1 @@
-"""lean-perf: exploration Trials, controlled Experiments and Runs, and falsifiable Claims and Witnesses."""
+"""See where compiled Lean 4 is slow, time a change, and keep the evidence checkable."""

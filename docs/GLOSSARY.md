@@ -1,42 +1,23 @@
-# Performance Engineering (`lean-perf`)
+# Glossary
 
-Ubiquitous language for controlled performance optimization, reproducible measurement, and falsifiable verification across the `lean-perf` skill and `lean-perf` package.
+The terms of the `lean-perf` tool, its files and its skill.
 
-## Context Map
-
-- **Exploration**: an optional log of what was tried, an append-only DAG of **Trials**.
-- **Measurement**: executes controlled comparisons (Experiments) and records immutable raw Runs with machine, toolchain, and source provenance.
-- **Verification**: gates performance and mechanism assertions (Claims and Witnesses) against measured Runs and captured compiler output.
-
-### Relationships
-
-- **Exploration → Measurement**: a Trial names the quick Runs that decided it, their commit, and on revert a plain-text `.patch`.
-- **Measurement → Verification**: Claims evaluate statistical bands and invariants over an Experiment's Runs; Witnesses verify the compiler output emitted for the same sources.
-
-## Language
-
-### Exploration
-
-**Trial**:
-One node in the exploration DAG (`perf/ledger.jsonl`, plus a plain-text `perf/patches/<run_id>.patch` on revert or `--save-patch`), recording `parents`, `commit`, `hypothesis`, `decision` (`keep|revert|inconclusive`), and `learned`.
-_Avoid_: Step, attempt, iteration, branch, ledger entry
-
-### Measurement
+**Cost**:
+One of the five ways compiled Lean is slower than its source suggests, each a section of [lean-costs.md](../skills/lean-perf/references/lean-costs.md) and a word in the output of `lean-perf costs`: `copies`, `data`, `abstractions`, `nat`, `threads`.
+_Avoid_: Issue, smell, bug, violation
 
 **Experiment**:
-A declarative controlled comparison in `experiments.toml` specifying variants (program, arguments, named factors), correctness oracle (command or invariant counts), and hardware performance events.
-_Avoid_: Benchmark suite, config, table, figure
+A controlled comparison in `experiments.toml`: its variants (program, arguments, named factors), the counts that prove they did the same work, and the hardware events to read.
+_Avoid_: Benchmark suite, config
 
 **Run**:
-One immutable raw measurement record (`results/<machine>/<experiment>-*.json` for gated interleaved Experiments, or `perf/runs/<run_id>.json` for fast `lean-perf quick` screens) carrying machine, toolchain, and source SHA-256 provenance.
+The immutable raw record of one Experiment on one machine (`results/<machine>/<experiment>-*.json`), with the machine, the toolchain and the SHA-256 of the sources.
 _Avoid_: Sample, execution, measurement, result file
 
-### Verification
-
 **Claim**:
-A falsifiable quantitative assertion in `claims.toml` over an Experiment's Runs (`ratio`, `value`, `order`, `level`, `each`, or `source`), declaring single-factor isolation (`change`) or a whole-system contrast (`compares`).
-_Avoid_: Assertion, metric check, band check
+A sentence with a number in `claims.toml` (`ratio`, `value`, `order`, `level`, `each` or `source`) that a Run can prove wrong. A ratio names the one factor it times (`change`), or what it `compares` when the two differ in several.
+_Avoid_: Assertion, metric check
 
 **Witness**:
-Captured compiler, IR, C, or assembly output (`witnesses.toml` and `results/witnesses/<id>.txt`) verified by LLVM `FileCheck` directives against a pinned toolchain and source digest.
-_Avoid_: Receipt, guard, dump, snapshot
+An excerpt of compiler output in `results/witnesses/<id>.txt`, declared in `witnesses.toml` with the FileCheck directives it must satisfy. It backs a statement about why code is fast or slow.
+_Avoid_: Receipt, dump, snapshot

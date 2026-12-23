@@ -1,12 +1,12 @@
 """Regenerate the compiler output behind each Witness, and check it with FileCheck.
 
 A Witness is an excerpt of what a pinned toolchain emits for a source file
-(assembly, IR, a compiler trace), written to results/witnesses/<id>.txt with
+(Lean's IR, C, assembly), written to results/witnesses/<id>.txt with
 a header naming the toolchain, the sources' SHA-256 and the command. `check`
 runs the Witness's FileCheck directives (LLVM's language: CHECK,
 CHECK-NEXT, CHECK-NOT, CHECK-LABEL) against it with the `filecheck` Python
 port, so a toolchain change that breaks a mechanism fails like a number out
-of its band, and committed Witnesses check without an LLVM build.
+of its band, and committed Witnesses check without Lean or LLVM.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from lean_perf import ir
 from lean_perf.build import digest, first_line, sh
 from lean_perf.models import Witness
 
@@ -40,10 +41,22 @@ def excerpt(text: str, select: list[str], end: str) -> str:
     return "\n".join(out)
 
 
+def _output(root: Path, w: Witness) -> str:
+    if not w.module:
+        return excerpt(sh(w.command, root), w.select, w.end)
+    text = ir.emit(root, w.module, w.stage)
+    if w.stage == "ir" and not w.select:
+        functions = ir.parse(text)
+        if w.functions:
+            functions = [ir.find(functions, name) for name in w.functions]
+        return "\n\n".join(f.text for f in functions)
+    return excerpt(text, w.select, w.end)
+
+
 def generate(root: Path, wid: str, w: Witness) -> str:
-    body = excerpt(sh(w.command, root), w.select, w.end)
+    body = _output(root, w)
     if not body.strip():
-        raise SystemExit(f"witness {wid}: the command printed nothing")
+        raise SystemExit(f"witness {wid}: the compiler printed nothing")
     nlines = len(body.splitlines())
     if w.select and nlines > 500:
         print(
@@ -51,13 +64,14 @@ def generate(root: Path, wid: str, w: Witness) -> str:
             "(check if select matched a forward declaration)",
             file=sys.stderr,
         )
+    tool = "lean" if w.module else w.command[0]
     header = [
         f"witness: {wid}",
         f"claim: {w.claim}",
-        f"toolchain: {first_line(w.version or [w.command[0], '--version'], root)}",
+        f"toolchain: {first_line(w.version or [tool, '--version'], root)}",
         *(f"source: {s} sha256 {digest(root / s)}" for s in w.sources),
-        f"command: {' '.join(w.command)}",
-        f"selected: {', '.join(w.select) or 'everything'}",
+        f"output of: {' '.join(w.command) or f'{w.stage} of module {w.module}'}",
+        f"selected: {', '.join(w.functions or w.select) or 'everything'}",
         "",
     ]
     return "\n".join(header) + body + "\n"

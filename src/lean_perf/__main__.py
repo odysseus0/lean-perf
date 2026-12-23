@@ -1,4 +1,4 @@
-"""lean-perf: exploration Trials, controlled Experiments and Runs, Claims and Witnesses."""
+"""The lean-perf command line."""
 
 from __future__ import annotations
 
@@ -6,16 +6,16 @@ import socket
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated
 
 from cyclopts import App, Parameter
 
-from lean_perf import build, claims, execute, idle, lab, runner, summary, witnesses
-from lean_perf.models import Claims, Experiments, Run, Witnesses
+from lean_perf import build, check, compare, costs, execute, idle, runner, summary, witnesses
+from lean_perf.models import Experiments, Witnesses
 
 app = App(
     name="lean-perf",
-    help="Performance engineering lab: exploration Trials, controlled Experiments and Runs, Claims and Witnesses.",
+    help="See where compiled Lean is slow, time a change, and keep the evidence checkable.",
 )
 
 
@@ -28,15 +28,10 @@ class _Context:
 _ctx = _Context()
 
 
-def latest(results: Path, name: str) -> Run | None:
-    files = sorted(results.glob(f"{name}-*.json"))
-    return Run.model_validate_json(files[-1].read_text()) if files else None
-
-
 @app.meta.default
 def _launcher(
     *tokens: Annotated[str, Parameter(show=False, allow_leading_hyphen=True)],
-    root: Annotated[Path | None, Parameter(help="the repo or artifact root (default: cwd)")] = None,
+    root: Annotated[Path | None, Parameter(help="the project to work in (default: cwd)")] = None,
     machine: Annotated[str | None, Parameter(help="machine subdirectory under `results/`")] = None,
 ) -> int:
     _ctx.root = (root if root is not None else Path.cwd()).resolve()
@@ -45,94 +40,42 @@ def _launcher(
     return res if isinstance(res, int) else 0
 
 
-@app.command(name="init", group="Exploration")
-def cmd_init() -> int:
-    """Initialize perf/ exploration directory."""
-    return lab.cmd_init(_ctx.root)
-
-
-@app.command(name="quick", group="Exploration")
-def cmd_quick(
-    *cmd: str,
-    experiment: Annotated[str, Parameter(help="experiment slug")],
-    oracle: Annotated[
-        str,
-        Parameter(help="optional equivalence oracle shell command; must exit 0 before measuring"),
-    ] = "",
-    rounds: Annotated[int, Parameter(help="times to run the command")] = 5,
-    timeout: Annotated[
-        float,
-        Parameter(help="safety ceiling in seconds for all rounds together (0 disables)"),
-    ] = 120.0,
-    force: Annotated[
-        bool,
-        Parameter(negative="", help="ignore the cached Run of the same commit and command"),
+@app.command(name="costs", group="Look")
+def cmd_costs(
+    module: Annotated[str, Parameter(help="a Lean module (`Foo.Bar`) or file of the Lake project")],
+    *functions: Annotated[str, Parameter(help="only these, with the compiler's IR of each")],
+    everything: Annotated[
+        bool, Parameter(name="--all", negative="", help="also what no loop repeats")
     ] = False,
 ) -> int:
-    """Time a command a few times and write perf/runs/<run_id>.json."""
-    return lab.cmd_quick(
-        _ctx.root,
-        experiment=experiment,
-        cmd=cmd,
-        oracle=oracle,
-        rounds=rounds,
-        timeout=timeout,
-        force=force,
-    )
+    """List, function by function, where a Lean module's hidden costs are."""
+    print(costs.show(_ctx.root, module, list(functions), everything))
+    return 0
 
 
-@app.command(name="compare", group="Exploration")
+@app.command(name="compare", group="Time")
 def cmd_compare(
-    base: str,
+    old: str,
     new: str,
     *,
+    rounds: Annotated[int, Parameter(help="timed runs of each command")] = 10,
+    counts: Annotated[
+        str,
+        Parameter(help="comma-separated key=value keys that must agree (default: all output)"),
+    ] = "",
     metric: Annotated[
         str, Parameter(help="`wall`, or a numeric key=value the program prints (lower is better)")
     ] = "wall",
+    timeout: Annotated[float, Parameter(help="seconds for the whole comparison")] = 300.0,
 ) -> int:
-    """Ratio of two quick Runs with its 95% interval, and whether it excludes 1."""
-    return lab.cmd_compare(_ctx.root, base, new, metric=metric)
-
-
-@app.command(name="record", group="Exploration")
-def cmd_record(
-    *,
-    run: Annotated[
-        list[str],
-        Parameter(help="one or more run_ids from `lean-perf quick` (repeatable)"),
-    ],
-    hypothesis: Annotated[str, Parameter(help="hypothesis tested by this Trial")],
-    decision: Annotated[
-        Literal["keep", "revert", "inconclusive"],
-        Parameter(help="Trial outcome"),
-    ],
-    learned: Annotated[str, Parameter(help="what this Trial established")],
-    parents: Annotated[str, Parameter(help="comma-separated parent SHAs or run_ids")] = "",
-    commit: Annotated[
-        str, Parameter(help="override commit SHA (default: HEAD on clean keep, else Run commit)")
-    ] = "",
-    save_patch: Annotated[
-        bool,
-        Parameter(
-            negative="",
-            help="also save perf/patches/<run_id>.patch for keep/inconclusive Trials",
-        ),
-    ] = False,
-) -> int:
-    """Append Trial to perf/ledger.jsonl (saves perf/patches/<run_id>.patch on revert)."""
-    return lab.cmd_record(
-        _ctx.root,
-        runs=run,
-        hypothesis=hypothesis,
-        decision=decision,
-        learned=learned,
-        parents=parents,
-        commit=commit,
-        save_patch=save_patch,
+    """Time two commands in alternation; exit 1 if they do different work."""
+    keys = [k.strip() for k in counts.split(",") if k.strip()]
+    return compare.compare(
+        _ctx.root, old, new, rounds=rounds, metric=metric, counts=keys, timeout=timeout
     )
 
 
-@app.command(name="build", group="Measurement")
+@app.command(name="build", group="Time")
 def cmd_build() -> int:
     """Build every program in experiments.toml."""
     experiments = Experiments.load(_ctx.root / "experiments.toml")
@@ -140,7 +83,7 @@ def cmd_build() -> int:
     return 0
 
 
-@app.command(name="run", group="Measurement")
+@app.command(name="run", group="Time")
 def cmd_run(
     *experiments: str,
     rounds: Annotated[int | None, Parameter(help="override round count per experiment")] = None,
@@ -157,7 +100,7 @@ def cmd_run(
         ),
     ] = 600.0,
 ) -> int:
-    """Build, then measure Experiments in interleaved rounds."""
+    """Build, then run Experiments from experiments.toml in interleaved rounds."""
     if not experiments:
         raise SystemExit("error: provide at least one experiment name or 'all'")
     spec = Experiments.load(_ctx.root / "experiments.toml")
@@ -190,20 +133,13 @@ def cmd_run(
     return 0
 
 
-@app.command(name="report", group="Measurement")
-def cmd_report(
-    *experiments: str,
-    dag: Annotated[
-        bool, Parameter(negative="", help="print the exploration DAG of Trials")
-    ] = False,
-) -> int:
-    """Print Experiment tables from newest Runs (or --dag for exploration Trials)."""
-    if dag:
-        return lab.cmd_dag(_ctx.root)
+@app.command(name="report", group="Time")
+def cmd_report(*experiments: str) -> int:
+    """Print each Experiment's table from its newest Run."""
     spec = Experiments.load(_ctx.root / "experiments.toml")
     results = _ctx.root / "results" / _ctx.machine
     for name in experiments or list(spec.experiments):
-        res = latest(results, name)
+        res = check.latest(results, name)
         if res is None:
             continue
         e = spec.experiments[name]
@@ -215,7 +151,7 @@ def cmd_report(
     return 0
 
 
-@app.command(name="witnesses", group="Verification")
+@app.command(name="witnesses", group="Keep the evidence")
 def cmd_witnesses(*ids: str) -> int:
     """Regenerate the compiler output behind each Witness."""
     spec = Witnesses.load(_ctx.root / "witnesses.toml").witnesses
@@ -227,54 +163,7 @@ def cmd_witnesses(*ids: str) -> int:
     return 0
 
 
-def check(
-    root: Path, results: Path, experiments: Experiments | None, *, strict: bool = False
-) -> int:
-    failed = missing = 0
-    frames = {}
-    if experiments is not None:
-        for name, e in experiments.experiments.items():
-            res = latest(results, name)
-            if res is None:
-                frames[name] = None
-                continue
-            df = frames[name] = summary.frame(res, experiments)
-            if not res.isolated:
-                print(f"WARN    {name}: run with --unisolated, no isolation and no counters")
-            if bad := df.filter(df["exitcode"] != 0).height:
-                failed += 1
-                print(f"FAIL    {name}: {bad} runs exited non-zero")
-            if m := int(df["multiplexed"].sum()):
-                print(f"WARN    {name}: {m} runs had multiplexed counters (scaled by perf)")
-            if e.counts:
-                v = claims.counts(df, e.counts)
-                failed += v.status == "FAIL"
-                print(f"{v.status:7} {name} counts: {v.detail}")
-    claims_path = root / "claims.toml"
-    if claims_path.exists():
-        for cid, c in Claims.load(claims_path).claims.items():
-            exact = (
-                set(experiments.experiments[c.experiment].counts)
-                if experiments is not None and c.experiment
-                else set()
-            )
-            v = claims.check(c, frames.get(c.experiment), exact)
-            failed += v.status == "FAIL"
-            missing += v.status == "MISSING"
-            print(f"{v.status:7} {cid}: {v.detail}")
-    witnesses_path = root / "witnesses.toml"
-    if witnesses_path.exists():
-        for wid, w in Witnesses.load(witnesses_path).witnesses.items():
-            wv = witnesses.check(root / "results" / "witnesses" / f"{wid}.txt", w)
-            failed += wv.status == "FAIL"
-            missing += wv.status == "MISSING"
-            print(f"{wv.status:7} witness {wid}: {wv.detail}")
-    if missing:
-        print(f"{missing} not measured here: MISSING is not a pass (--strict fails on it)")
-    return 1 if failed or (strict and missing) else 0
-
-
-@app.command(name="check", group="Verification")
+@app.command(name="check", group="Keep the evidence")
 def cmd_check(
     *,
     strict: Annotated[
@@ -282,10 +171,7 @@ def cmd_check(
     ] = False,
 ) -> int:
     """Check counts, Claims and Witnesses; exit 1 on any FAIL."""
-    exp_path = _ctx.root / "experiments.toml"
-    experiments = Experiments.load(exp_path) if exp_path.exists() else None
-    results = _ctx.root / "results" / _ctx.machine
-    return check(_ctx.root, results, experiments, strict=strict)
+    return check.check(_ctx.root, _ctx.root / "results" / _ctx.machine, strict=strict)
 
 
 def main(argv: list[str] | None = None) -> int:

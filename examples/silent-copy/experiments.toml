@@ -1,0 +1,20 @@
+[programs]
+tally = { build = ["lake", "build"], out = ".lake/build/bin/tally", sources = ["Tally.lean", "lakefile.toml", "lean-toolchain"] }
+
+[events]
+standard = { instructions = "instructions:u", cycles = "cycles:u", llc = "cache-misses:u" }
+
+[toolchains]
+lean = ["lean", "--version"]
+
+[experiments.update]
+title = "Counting keys in a table of 65,536 bytes, updated before or after the test"
+rounds = 10
+events = "standard"
+timer = "ns_per_item"
+unit = "items"
+counts = ["items", "distinct", "sum"]
+variants = [
+  { label = "eager", program = "tally", args = ["eager", "65536", "100000"], factors = { update = "before the test" } },
+  { label = "late", program = "tally", args = ["late", "65536", "100000"], factors = { update = "after the test" } },
+]

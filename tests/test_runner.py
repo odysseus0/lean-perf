@@ -23,7 +23,6 @@ EXPERIMENTS = Experiments.model_validate(
         "experiments": {
             "t": {
                 "title": "t",
-                "section": "s",
                 "rounds": 4,
                 "events": "std",
                 "timer": "ns_per_item",

@@ -5,7 +5,7 @@ import pytest
 from lean_perf.models import Claims, Experiments, Witnesses
 from lean_perf.witnesses import check
 
-ROOT = Path(__file__).resolve().parents[1] / "examples" / "toy"
+ROOT = Path(__file__).resolve().parents[1] / "examples" / "silent-copy"
 EXPERIMENTS = Experiments.load(ROOT / "experiments.toml")
 CLAIMS = Claims.load(ROOT / "claims.toml").claims
 WITNESSES = Witnesses.load(ROOT / "witnesses.toml").witnesses

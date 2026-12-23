@@ -1,44 +1,23 @@
-import json
-import subprocess
+import shlex
+import sys
 from pathlib import Path
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from lean_perf.__main__ import check
-from lean_perf.idle import observe
-from lean_perf.lab import cmd_compare, cmd_quick, verdict
-from lean_perf.models import Machine, Run, Sample
+from lean_perf.compare import compare, verdict
 from lean_perf.stats import Estimate
 
-MACHINE = Machine(name="m", cpu="", cores=4, kernel="", toolchains={})
 bound = st.floats(0.01, 100)
 
 
-def write_run(root: Path, name: str, walls_ms: list[float], cores: int = 4) -> None:
-    run = Run(
-        tier="quick",
-        experiment=name,
-        started="t",
-        machine=MACHINE.model_copy(update={"cores": cores}),
-        isolated=False,
-        seed=0,
-        orders=[[name]] * len(walls_ms),
-        samples=[
-            Sample(
-                round=i,
-                label=name,
-                exitcode=0,
-                output={"ns": str(w * 2)},
-                counters={},
-                executor={"wall_ns": w * 1e6},
-            )
-            for i, w in enumerate(walls_ms, start=1)
-        ],
-    )
-    (root / "perf" / "runs").mkdir(parents=True, exist_ok=True)
-    (root / "perf" / "runs" / f"{name}.json").write_text(run.model_dump_json())
+def program(code: str) -> str:
+    return shlex.join([sys.executable, "-c", code])
+
+
+FAST = program("print('sum=6 ns=2')")
+SLOW = program("import time; time.sleep(0.2); print('sum=6 ns=4')")
 
 
 @given(st.tuples(bound, bound, bound), st.integers(1, 20))
@@ -51,55 +30,39 @@ def test_a_change_is_called_only_when_the_interval_excludes_one(
     assert (called == "higher") == (n >= 5 and low > 1)
 
 
-@pytest.mark.parametrize("metric", ["wall", "ns"])
-def test_compare_known_answers(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str], metric: str
+def test_wall_time_and_a_printed_metric(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert compare(tmp_path, SLOW, FAST, rounds=5, counts=["sum"]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("faster")
+    assert compare(tmp_path, FAST, SLOW, rounds=5, counts=["sum"], metric="ns") == 0
+    out = capsys.readouterr().out
+    assert "sum=6 in every run" in out
+    assert "new/old 2 " in out
+    assert out.rstrip().endswith("higher")
+
+
+def test_too_few_rounds_decide_nothing(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert compare(tmp_path, SLOW, FAST, rounds=1, counts=["sum"]) == 0
+    assert "fewer than 5 rounds" in capsys.readouterr().out
+
+
+def test_different_work_fails(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert compare(tmp_path, "echo sum=1", "echo sum=2", rounds=1) == 1
+    assert "DIFFERENT WORK" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("new", "options", "message"),
+    [
+        (program("import time; print(time.time_ns())"), {}, "changes between runs"),
+        (FAST, {"counts": ["states"]}, "printed no states"),
+        (FAST, {"metric": "misses"}, "did not print a positive number for misses"),
+        (program("import sys; sys.exit('boom')"), {}, "boom"),
+        (program("import time; time.sleep(60)"), {"timeout": 0.5}, "out of time"),
+        ("no-such-program", {}, "cannot run"),
+    ],
+)
+def test_what_cannot_be_compared_says_why(
+    tmp_path: Path, new: str, options: dict, message: str
 ) -> None:
-    write_run(tmp_path, "base", [100, 101, 99, 100, 102])
-    write_run(tmp_path, "half", [50, 51, 49, 50, 52])
-    write_run(tmp_path, "same", [101, 99, 100, 103, 98])
-    write_run(tmp_path, "once", [50])
-    for new, expected in (
-        ("half", ": lower"),
-        ("same", "contains 1"),
-        ("once", "fewer than 5 rounds"),
-    ):
-        assert cmd_compare(tmp_path, "base", new, metric=metric) == 0
-        assert expected in capsys.readouterr().out
-
-
-def test_compare_refuses_another_machine_and_an_unreported_metric(tmp_path: Path) -> None:
-    write_run(tmp_path, "base", [1] * 5)
-    write_run(tmp_path, "elsewhere", [1] * 5, cores=8)
-    with pytest.raises(SystemExit, match="different machines"):
-        cmd_compare(tmp_path, "base", "elsewhere")
-    with pytest.raises(SystemExit, match="did not report misses"):
-        cmd_compare(tmp_path, "base", "base", metric="misses")
-
-
-@pytest.mark.parametrize("init", [False, True])
-def test_quick_without_a_commit_says_to_commit(tmp_path: Path, init: bool) -> None:
-    if init:
-        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
-    with pytest.raises(SystemExit, match="commit first"):
-        cmd_quick(tmp_path, experiment="e", cmd=["true"])
-
-
-def test_strict_check_fails_on_an_unmeasured_claim(tmp_path: Path) -> None:
-    claim = {"text": "", "kind": "value", "experiment": "e", "of": "a"}
-    band = "{ low = 1, high = 2 }"
-    body = "\n".join(f"{k} = {json.dumps(v)}" for k, v in claim.items())
-    (tmp_path / "claims.toml").write_text(f"[claims.c]\n{body}\nband = {band}\n")
-    assert check(tmp_path, tmp_path, None) == 0
-    assert check(tmp_path, tmp_path, None, strict=True) == 1
-
-
-def test_observe_returns_whatever_the_load() -> None:
-    lines: list[str] = []
-    busy = subprocess.Popen(["sh", "-c", "while :; do :; done"])
-    try:
-        seen = observe(lines.append)
-    finally:
-        busy.kill()
-        busy.wait()
-    assert not seen.checked or (seen.busy > 0.1 and "measuring anyway" in lines[0])
+    with pytest.raises(SystemExit, match=message):
+        compare(tmp_path, FAST if options.get("metric") else new, new, rounds=2, **options)

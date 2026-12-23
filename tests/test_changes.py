@@ -11,7 +11,7 @@ import pytest
 
 from lean_perf.models import Claims, Experiments
 
-ROOT = Path(__file__).resolve().parents[1] / "examples" / "toy"
+ROOT = Path(__file__).resolve().parents[1] / "examples" / "silent-copy"
 EXPERIMENTS = Experiments.load(ROOT / "experiments.toml")
 RATIOS = {
     cid: c for cid, c in Claims.load(ROOT / "claims.toml").claims.items() if c.kind == "ratio"

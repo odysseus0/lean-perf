@@ -2,7 +2,7 @@
 
 Low-level optimization of Lean 4 programs with a coding agent: an agent skill
 with the checks a speedup must pass and the costs we found in compiled Lean,
-and a command-line tool that measures and keeps the evidence.
+and a command-line tool that finds those costs in your code and times changes.
 
 It comes from making one Lean program fast, below, and claims no more than that.
 
@@ -39,42 +39,67 @@ npx skills add odysseus0/lean-perf
 Then ask your agent, in the project you want faster:
 
 > Use the lean-perf skill to speed up `.lake/build/bin/bench large.txt`.
-> The output must stay byte-identical. Stop after 10 trials.
+> The output must stay byte-identical. Stop after 10 attempts.
 
 ## Quickstart
 
-The bundled example checks that the measuring tool works on your machine. It
-is a small C program, so it needs a C compiler and no Lean, and takes about ten
-seconds.
+The bundled example is a small Lean program that hides a costly copy. It needs
+[Lean](https://lean-lang.org/install/) and takes about ten seconds.
 
 ```sh
-git clone https://github.com/odysseus0/lean-perf && cd lean-perf/examples/toy
-lean-perf run order --rounds 5 --unisolated
+git clone https://github.com/odysseus0/lean-perf && cd lean-perf/examples/silent-copy
+lake build
+lean-perf costs Tally
+```
+
+`costs` reads what the compiler produced and lists, function by function, the
+costs you can't see in the source:
+
+```
+tallyEager  (loop)
+  copies        ByteArray.set! updates field 0 of argument 1 while argument 1 is still in use, so it copies
+  data          allocates Tally.mk when it cannot reuse the old one  x2
+  nat           USize.toNat x1, Nat.add x1
+
+tallyLate  (loop)
+  data          allocates Tally.mk when it cannot reuse the old one  x2
+  nat           USize.toNat x1, Nat.add x1
+```
+
+`tallyEager` updates its table before it knows whether to keep the result, so
+it copies all 65,536 bytes on every step. `tallyLate` tests first. `compare`
+runs the two in alternation and checks that they do the same work:
+
+```sh
+old=".lake/build/bin/tally eager 65536 100000"
+new=".lake/build/bin/tally late 65536 100000"
+lean-perf compare "$old" "$new" --counts distinct,sum
+```
+
+```
+same work: distinct=7929, sum=100000 in every run
+wall: 171.9 ms -> 6.071 ms, new/old 0.0353 (95% CI 0.0319 to 0.0392, 10 rounds): faster
+```
+
+To keep a result checkable, write it down as a claim. The example's
+[`claims.toml`](examples/silent-copy/claims.toml) says the first version is at
+least ten times slower per step, and
+[`witnesses.toml`](examples/silent-copy/witnesses.toml) says why, as a check on
+the compiler's output:
+
+```sh
+lean-perf run update --rounds 5 --unisolated
 lean-perf check
 ```
 
-`check` tests each written claim against the measurements:
-
 ```
-PASS    order counts: every run reports items=16777216, sum=8380134720
-PASS    order_gap: cols/rows ns = 9 (95% CI 8.68 to 11), band 3 to 1000
-MISSING order_misses: no llc for rows
-PASS    witness vectorized_rows: At -O2, clang vectorizes the row-order loop and not the column-order one, ...
+PASS    update counts: every run reports items=100000, distinct=7929, sum=100000
+PASS    silent_copy: eager/late ns = 328 (95% CI 222 to 404), band 10 to 100000
+PASS    witness table_still_held: tallyEager takes a second reference to the table right before writing it, ...
 ```
 
-`order_misses` needs hardware counters. On Linux with `perf` and cgroups v2,
-drop `--unisolated` to measure it.
-
-For your own Lean program, compare two commits:
-
-```sh
-lean-perf init
-base=$(lean-perf quick --experiment parse --oracle "make test" -- ./bench)
-# edit, rebuild, commit
-new=$(lean-perf quick --experiment parse --oracle "make test" -- ./bench)
-lean-perf compare "$base" "$new"    # ratio, 95% interval, and lower / higher / inconclusive
-lean-perf record --run "$new" --hypothesis "..." --decision keep --learned "..."
-```
+On Linux with `perf` and cgroups v2, drop `--unisolated` to run on isolated
+cores with hardware counters.
 
 ## How it works
 
@@ -86,13 +111,12 @@ found about Lean, and leaves the search to it.
 - **Facts.** [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md): data
   behind pointers, hidden copies, abstractions the compiler leaves in, `Nat`
   arithmetic, and threads that write to what they only read.
-- **Tool.** `quick` and `compare` for a fast answer; `run` for interleaved
-  rounds on isolated cores with hardware counters; `check`, which fails when a
-  published number or a statement about compiled code stops being true.
+- **Tool.** `costs` shows where those five are in your code, `compare` whether
+  a change helped, `run` and `check` keep a published number from going stale.
 
-If you only want to time two commands, use
-[hyperfine](https://github.com/sharkdp/hyperfine). lean-perf is for when you
-also need to know why one is faster, and to have that stay checkable.
+`costs` says where a cost is, not how much time it takes: most of what it lists
+won't matter in your program. To see where the time goes, use a profiler such
+as `perf` or [leanprof](https://github.com/lambdaclass/leanprof).
 
 ## What's in the box
 
@@ -100,7 +124,7 @@ also need to know why one is faster, and to have that stay checkable.
 |---|---|
 | [`skills/lean-perf/`](skills/lean-perf/SKILL.md) | The skill, with [Lean's costs](skills/lean-perf/references/lean-costs.md) and [how to see each compiler stage](skills/lean-perf/references/tooling.md) |
 | [`src/lean_perf/`](src/lean_perf/) | The command-line tool |
-| [`examples/toy/`](examples/toy/) | The experiment the quickstart runs |
+| [`examples/silent-copy/`](examples/silent-copy/) | The Lean program the quickstart uses |
 | [`docs/`](docs/) | The [case study](docs/lean-model-checker.md), the [glossary](docs/GLOSSARY.md) and the [design](docs/DESIGN.md) |
 
 ## License

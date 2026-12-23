@@ -5,4 +5,5 @@ __pycache__/
 .hypothesis/
 dist/
 build/
+.lake/
 result

@@ -1,0 +1,9 @@
+[claims.silent_copy]
+text = "Updating the table before the test makes every step many times slower than updating it after."
+kind = "ratio"
+change = "update"
+experiment = "update"
+of = "eager"
+to = "late"
+# This runs on any machine, so only the floor is the claim.
+band = { low = 10, high = 100000 }

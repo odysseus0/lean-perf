@@ -1,25 +1,28 @@
 # Seeing each stage, from Lean to assembly
 
-A cost shows first at some stage and gets harder to read in every stage below it.
+A cost shows first at some stage and gets harder to read in every stage below
+it. The IR is usually the one to read: it still has Lean's names, and boxing,
+allocation and reference counts are already explicit. Commands checked on
+Lean 4.37.1 and 4.38.0-rc2; run them in the Lake project.
 
-| Representation | What becomes explicit at this layer | How to inspect |
+| Stage | What becomes visible | Command |
 |---|---|---|
-| **LCNF base / mono** | Inlining, specialization, monomorphization, join points, closed-term extraction | `trace.Compiler.{specialize,toMono,extractClosed}` |
-| **LCNF impure & Lean IR** | Boxing/unboxing, reset/reuse (FBIP), borrow inference (`@&`), `inc`/`dec` placement | `trace.Compiler.{resetReuse,inferBorrow,explicitBoxing,explicitRc,coalesceRc,result}`, `trace.compiler.ir.result` |
-| **Generated C** | Exact runtime ABI calls (`lean_box*`, `lean_alloc_*`, `lean_apply_*`, `lean_inc`/`dec`, `___closed__`) | `.lake/build/ir/*.c` |
-| **LLVM IR / Native asm** | Bounds checks, SIMD/vectorization, register spilling, branch layout, instruction sequence | `clang -O3 -S -fverbose-asm`, `llvm-objdump -d` |
-| **Runtime & Hardware PMU** | Dynamic execution costs: Top-Down stalls, LLC/DRAM misses, cache-line contention, runtime RC copies | `perf stat -M TopdownL1`, `perf record -g`, `xctrace`, `samply`, `Array.markLinear` (`LEAN_ABORT_ON_NONLINEAR=1`), [`leanprof`](https://github.com/lambdaclass/leanprof) |
+| Compiler passes (LCNF) | What was inlined, specialised and lifted out | `lake lean Foo.lean -- -Dtrace.Compiler.specialize=true` (or `.saveMono`, `.resetReuse`, `.explicitBoxing`, `.explicitRc`) |
+| IR | Boxes, allocations, `inc` and `dec`, borrowed parameters `@&` | `lean-perf costs Foo f`, or `lake lean Foo.lean -- -Dtrace.compiler.ir.result=true` |
+| C | Calls into the runtime: `lean_alloc_ctor`, `lean_apply_1`, `lean_nat_add` | `cat "$(lake query +Foo:c)"` |
+| Assembly | Bounds checks, vector instructions, spills | `objdump -d .lake/build/bin/app` |
+| Run time | Where the time goes, cache misses, copies that happened | `perf record -g`, `perf stat`, `samply`, [`leanprof`](https://github.com/lambdaclass/leanprof), `dbgTraceIfShared` |
 
-## Verified Lean 4 Lowering Chain (`leanprover/lean4` `v4.36.0`)
+In the IR:
 
-Verified directly against `src/lean/Lean/Compiler/` in `v4.36.0`:
+- An update of `x` copies if something still holds `x`: an `inc x` before it
+  with no matching `dec`, or a record holding `x` that is used later.
+- `isShared x` picks between reusing `x`'s memory and allocating. The branch
+  for `true` runs only when something else holds `x`.
+- `f._boxed` is the version of `f` called through a closure, with every
+  argument boxed.
+- A function that isn't there was inlined into its callers.
 
-`Surface Lean → Core Expr → LCNF base (saveBase) → LCNF mono (toMono, saveMono) → LCNF impure (toImpure, resetReuse, inferBorrow, explicitBoxing, explicitRc, saveImpure) → Lean IR (IR.lean) → C (.lake/build/ir/*.c) → Clang/LLVM (LLVM IR → MachineIR) → native asm`
-
-## Benchmarking, Witnesses, & Trust Gates
-
-- **Quick wall-clock screen:** `hyperfine`, `lean-perf quick`.
-- **Gated Experiments:** `BenchExec` (`runexec`) via `lean-perf run <experiment|all>` (interleaved rounds, ratios of medians, bootstrap CIs, link-order checks).
-- **Lower-layer Witnesses:** LLVM `FileCheck` over IR / `.c` / asm declared in `witnesses.toml` and verified by `lean-perf check`.
-- **Lean 4 profiler (`leanprof`):** [lambdaclass/leanprof](https://github.com/lambdaclass/leanprof) — runtime allocation & hidden array/string RC-copy tracking (mapped back to IR causes), parallel compile-time tactic/typeclass profiling, and build critical-path analysis.
-- **Lean trust boundary:** `#guard_msgs in #print axioms <thm>` asserting strictly `{propext, Classical.choice, Quot.sound}`.
+A proof that a rewrite is correct is only as good as its axioms:
+`#print axioms thm` should list nothing beyond `propext`, `Classical.choice`
+and `Quot.sound`.

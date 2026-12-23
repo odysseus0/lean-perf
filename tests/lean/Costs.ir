@@ -1,0 +1,540 @@
+[Compiler.IR] [result]
+    def early (x_1 : obj) (x_2 : @& tobj) : obj :=
+      let x_3 : obj := proj[0] x_1;
+      let x_4 : tobj := proj[1] x_1;
+      let x_5 : u8 := ByteArray.get! x_3 x_2;
+      let x_6 : u8 := 1;
+      let x_7 : u8 := UInt8.add x_5 x_6;
+      inc x_3;
+      let x_8 : obj := ByteArray.set! x_3 x_2 x_7;
+      let x_9 : u8 := 0;
+      let x_10 : u8 := UInt8.decEq x_5 x_9;
+      case x_10 : u8 of
+      Bool.false →
+        let x_11 : u8 := 255;
+        let x_12 : u8 := UInt8.decLt x_5 x_11;
+        case x_12 : u8 of
+        Bool.false →
+          dec x_8;
+          ret x_1
+        Bool.true →
+          inc x_4;
+          block_1 (x_13 : tobj) (x_14 : u8) :=
+            block_2 (x_15 : obj) :=
+              ret x_15;
+            case x_14 : u8 of
+            Bool.false →
+              set x_13[0] := x_8;
+              jmp block_2 x_13
+            Bool.true →
+              let x_16 : obj := ctor_0[Tally.mk] x_8 x_4;
+              jmp block_2 x_16;
+          let x_17 : u8 := isShared x_1;
+          case x_17 : u8 of
+          Bool.false →
+            let x_18 : tobj := proj[1] x_1;
+            dec x_18;
+            let x_19 : tobj := proj[0] x_1;
+            dec x_19;
+            jmp block_1 x_1 x_17
+          Bool.true →
+            dec x_1;
+            jmp block_1 ◾ x_17
+      Bool.true →
+        inc x_4;
+        block_3 (x_20 : tobj) (x_21 : u8) :=
+          let x_22 : tagged := 1;
+          let x_23 : tobj := Nat.add x_4 x_22;
+          dec x_4;
+          block_4 (x_24 : obj) :=
+            ret x_24;
+          case x_21 : u8 of
+          Bool.false →
+            set x_20[1] := x_23;
+            set x_20[0] := x_8;
+            jmp block_4 x_20
+          Bool.true →
+            let x_25 : obj := ctor_0[Tally.mk] x_8 x_23;
+            jmp block_4 x_25;
+        let x_26 : u8 := isShared x_1;
+        case x_26 : u8 of
+        Bool.false →
+          let x_27 : tobj := proj[1] x_1;
+          dec x_27;
+          let x_28 : tobj := proj[0] x_1;
+          dec x_28;
+          jmp block_3 x_1 x_26
+        Bool.true →
+          dec x_1;
+          jmp block_3 ◾ x_26
+    def early._boxed (x_1 : obj) (x_2 : tobj) : obj :=
+      let x_3 : obj := early x_1 x_2;
+      dec x_2;
+      ret x_3
+[Compiler.IR] [result]
+    def late (x_1 : obj) (x_2 : @& tobj) : obj :=
+      let x_3 : obj := proj[0] x_1;
+      let x_4 : tobj := proj[1] x_1;
+      let x_5 : u8 := ByteArray.get! x_3 x_2;
+      let x_6 : u8 := 255;
+      let x_7 : u8 := UInt8.decEq x_5 x_6;
+      case x_7 : u8 of
+      Bool.false →
+        inc x_4;
+        inc x_3;
+        block_1 (x_8 : tobj) (x_9 : u8) :=
+          let x_10 : u8 := 1;
+          let x_11 : u8 := UInt8.add x_5 x_10;
+          let x_12 : obj := ByteArray.set! x_3 x_2 x_11;
+          let x_13 : u8 := 0;
+          let x_14 : u8 := UInt8.decEq x_5 x_13;
+          case x_14 : u8 of
+          Bool.false →
+            block_2 (x_15 : obj) :=
+              ret x_15;
+            case x_9 : u8 of
+            Bool.false →
+              set x_8[0] := x_12;
+              jmp block_2 x_8
+            Bool.true →
+              let x_16 : obj := ctor_0[Tally.mk] x_12 x_4;
+              jmp block_2 x_16
+          Bool.true →
+            let x_17 : tagged := 1;
+            let x_18 : tobj := Nat.add x_4 x_17;
+            dec x_4;
+            block_3 (x_19 : obj) :=
+              ret x_19;
+            case x_9 : u8 of
+            Bool.false →
+              set x_8[1] := x_18;
+              set x_8[0] := x_12;
+              jmp block_3 x_8
+            Bool.true →
+              let x_20 : obj := ctor_0[Tally.mk] x_12 x_18;
+              jmp block_3 x_20;
+        let x_21 : u8 := isShared x_1;
+        case x_21 : u8 of
+        Bool.false →
+          let x_22 : tobj := proj[1] x_1;
+          dec x_22;
+          let x_23 : tobj := proj[0] x_1;
+          dec x_23;
+          jmp block_1 x_1 x_21
+        Bool.true →
+          dec x_1;
+          jmp block_1 ◾ x_21
+      Bool.true →
+        ret x_1
+    def late._boxed (x_1 : obj) (x_2 : tobj) : obj :=
+      let x_3 : obj := late x_1 x_2;
+      dec x_2;
+      ret x_3
+[Compiler.IR] [result]
+    def copies (x_1 : obj) (x_2 : usize) (x_3 : usize) : obj :=
+      block_1 (x_4 : obj) :=
+        let x_5 : usize := 1;
+        let x_6 : usize := USize.add x_2 x_5;
+        let x_7 : obj := copies x_4 x_6 x_3;
+        ret x_7;
+      let x_8 : u8 := USize.decEq x_2 x_3;
+      case x_8 : u8 of
+      Bool.false →
+        let x_9 : obj := proj[0] x_1;
+        let x_10 : tobj := proj[1] x_1;
+        let x_11 : tobj := USize.toNat x_2;
+        let x_12 : u8 := ByteArray.get! x_9 x_11;
+        let x_13 : u8 := 1;
+        let x_14 : u8 := UInt8.add x_12 x_13;
+        inc x_9;
+        let x_15 : obj := ByteArray.set! x_9 x_11 x_14;
+        dec x_11;
+        let x_16 : u8 := 0;
+        let x_17 : u8 := UInt8.decEq x_12 x_16;
+        case x_17 : u8 of
+        Bool.false →
+          let x_18 : u8 := 255;
+          let x_19 : u8 := UInt8.decLt x_12 x_18;
+          case x_19 : u8 of
+          Bool.false →
+            dec x_15;
+            jmp block_1 x_1
+          Bool.true →
+            inc x_10;
+            block_2 (x_20 : tobj) (x_21 : u8) :=
+              block_3 (x_22 : obj) :=
+                jmp block_1 x_22;
+              case x_21 : u8 of
+              Bool.false →
+                set x_20[0] := x_15;
+                jmp block_3 x_20
+              Bool.true →
+                let x_23 : obj := ctor_0[Tally.mk] x_15 x_10;
+                jmp block_3 x_23;
+            let x_24 : u8 := isShared x_1;
+            case x_24 : u8 of
+            Bool.false →
+              let x_25 : tobj := proj[1] x_1;
+              dec x_25;
+              let x_26 : tobj := proj[0] x_1;
+              dec x_26;
+              jmp block_2 x_1 x_24
+            Bool.true →
+              dec x_1;
+              jmp block_2 ◾ x_24
+        Bool.true →
+          inc x_10;
+          block_4 (x_27 : tobj) (x_28 : u8) :=
+            let x_29 : tagged := 1;
+            let x_30 : tobj := Nat.add x_10 x_29;
+            dec x_10;
+            block_5 (x_31 : obj) :=
+              jmp block_1 x_31;
+            case x_28 : u8 of
+            Bool.false →
+              set x_27[1] := x_30;
+              set x_27[0] := x_15;
+              jmp block_5 x_27
+            Bool.true →
+              let x_32 : obj := ctor_0[Tally.mk] x_15 x_30;
+              jmp block_5 x_32;
+          let x_33 : u8 := isShared x_1;
+          case x_33 : u8 of
+          Bool.false →
+            let x_34 : tobj := proj[1] x_1;
+            dec x_34;
+            let x_35 : tobj := proj[0] x_1;
+            dec x_35;
+            jmp block_4 x_1 x_33
+          Bool.true →
+            dec x_1;
+            jmp block_4 ◾ x_33
+      Bool.true →
+        ret x_1
+    def copies._boxed (x_1 : obj) (x_2 : tobj) (x_3 : tobj) : obj :=
+      let x_4 : usize := unbox x_2;
+      dec x_2;
+      let x_5 : usize := unbox x_3;
+      dec x_3;
+      let x_6 : obj := copies x_1 x_4 x_5;
+      ret x_6
+[Compiler.IR] [result]
+    def inPlace (x_1 : obj) (x_2 : usize) (x_3 : usize) : obj :=
+      block_1 (x_4 : obj) :=
+        let x_5 : usize := 1;
+        let x_6 : usize := USize.add x_2 x_5;
+        let x_7 : obj := inPlace x_4 x_6 x_3;
+        ret x_7;
+      let x_8 : u8 := USize.decEq x_2 x_3;
+      case x_8 : u8 of
+      Bool.false →
+        let x_9 : obj := proj[0] x_1;
+        let x_10 : tobj := proj[1] x_1;
+        let x_11 : tobj := USize.toNat x_2;
+        let x_12 : u8 := ByteArray.get! x_9 x_11;
+        let x_13 : u8 := 255;
+        let x_14 : u8 := UInt8.decEq x_12 x_13;
+        case x_14 : u8 of
+        Bool.false →
+          inc x_10;
+          inc x_9;
+          block_2 (x_15 : tobj) (x_16 : u8) :=
+            let x_17 : u8 := 1;
+            let x_18 : u8 := UInt8.add x_12 x_17;
+            let x_19 : obj := ByteArray.set! x_9 x_11 x_18;
+            dec x_11;
+            let x_20 : u8 := 0;
+            let x_21 : u8 := UInt8.decEq x_12 x_20;
+            case x_21 : u8 of
+            Bool.false →
+              block_3 (x_22 : obj) :=
+                jmp block_1 x_22;
+              case x_16 : u8 of
+              Bool.false →
+                set x_15[0] := x_19;
+                jmp block_3 x_15
+              Bool.true →
+                let x_23 : obj := ctor_0[Tally.mk] x_19 x_10;
+                jmp block_3 x_23
+            Bool.true →
+              let x_24 : tagged := 1;
+              let x_25 : tobj := Nat.add x_10 x_24;
+              dec x_10;
+              block_4 (x_26 : obj) :=
+                jmp block_1 x_26;
+              case x_16 : u8 of
+              Bool.false →
+                set x_15[1] := x_25;
+                set x_15[0] := x_19;
+                jmp block_4 x_15
+              Bool.true →
+                let x_27 : obj := ctor_0[Tally.mk] x_19 x_25;
+                jmp block_4 x_27;
+          let x_28 : u8 := isShared x_1;
+          case x_28 : u8 of
+          Bool.false →
+            let x_29 : tobj := proj[1] x_1;
+            dec x_29;
+            let x_30 : tobj := proj[0] x_1;
+            dec x_30;
+            jmp block_2 x_1 x_28
+          Bool.true →
+            dec x_1;
+            jmp block_2 ◾ x_28
+        Bool.true →
+          dec x_11;
+          jmp block_1 x_1
+      Bool.true →
+        ret x_1
+    def inPlace._boxed (x_1 : obj) (x_2 : tobj) (x_3 : tobj) : obj :=
+      let x_4 : usize := unbox x_2;
+      dec x_2;
+      let x_5 : usize := unbox x_3;
+      dec x_3;
+      let x_6 : obj := inPlace x_1 x_4 x_5;
+      ret x_6
+[Compiler.IR] [result]
+    def boxes (x_1 : obj) (x_2 : u64) (x_3 : u64) : obj :=
+      let x_4 : u8 := UInt64.decEq x_2 x_3;
+      case x_4 : u8 of
+      Bool.false →
+        let x_5 : tobj := box x_2;
+        let x_6 : obj := Array.push ◾ x_1 x_5;
+        let x_7 : u64 := 1;
+        let x_8 : u64 := UInt64.add x_2 x_7;
+        let x_9 : obj := boxes x_6 x_8 x_3;
+        ret x_9
+      Bool.true →
+        ret x_1
+    def boxes._boxed (x_1 : obj) (x_2 : obj) (x_3 : obj) : obj :=
+      let x_4 : u64 := unbox x_2;
+      dec x_2;
+      let x_5 : u64 := unbox x_3;
+      dec x_3;
+      let x_6 : obj := boxes x_1 x_4 x_5;
+      ret x_6
+[Compiler.IR] [result]
+    def unboxed (x_1 : obj) (x_2 : u64) (x_3 : u64) : obj :=
+      let x_4 : u8 := UInt64.decEq x_2 x_3;
+      case x_4 : u8 of
+      Bool.false →
+        let x_5 : u8 := UInt64.toUInt8 x_2;
+        let x_6 : obj := ByteArray.push x_1 x_5;
+        let x_7 : u64 := 1;
+        let x_8 : u64 := UInt64.add x_2 x_7;
+        let x_9 : obj := unboxed x_6 x_8 x_3;
+        ret x_9
+      Bool.true →
+        ret x_1
+    def unboxed._boxed (x_1 : obj) (x_2 : obj) (x_3 : obj) : obj :=
+      let x_4 : u64 := unbox x_2;
+      dec x_2;
+      let x_5 : u64 := unbox x_3;
+      dec x_3;
+      let x_6 : obj := unboxed x_1 x_4 x_5;
+      ret x_6
+[Compiler.IR] [result]
+    def indirect (x_1 : obj) (x_2 : u64) (x_3 : u64) (x_4 : u64) : u64 :=
+      let x_5 : u8 := UInt64.decEq x_3 x_4;
+      case x_5 : u8 of
+      Bool.false →
+        let x_6 : tobj := box x_2;
+        inc x_1;
+        let x_7 : obj := app x_1 x_6;
+        let x_8 : u64 := 1;
+        let x_9 : u64 := UInt64.add x_3 x_8;
+        let x_10 : u64 := unbox x_7;
+        dec x_7;
+        let x_11 : u64 := indirect x_1 x_10 x_9 x_4;
+        ret x_11
+      Bool.true →
+        dec x_1;
+        ret x_2
+    def indirect._boxed (x_1 : obj) (x_2 : obj) (x_3 : obj) (x_4 : obj) : obj :=
+      let x_5 : u64 := unbox x_2;
+      dec x_2;
+      let x_6 : u64 := unbox x_3;
+      dec x_3;
+      let x_7 : u64 := unbox x_4;
+      dec x_4;
+      let x_8 : u64 := indirect x_1 x_5 x_6 x_7;
+      let x_9 : obj := box x_8;
+      ret x_9
+[Compiler.IR] [result]
+    def direct (x_1 : u64) (x_2 : u64) (x_3 : u64) : u64 :=
+      let x_4 : u8 := UInt64.decEq x_2 x_3;
+      case x_4 : u8 of
+      Bool.false →
+        let x_5 : u64 := 31;
+        let x_6 : u64 := UInt64.mul x_1 x_5;
+        let x_7 : u64 := 1;
+        let x_8 : u64 := UInt64.add x_2 x_7;
+        let x_9 : u64 := direct x_6 x_8 x_3;
+        ret x_9
+      Bool.true →
+        ret x_1
+    def direct._boxed (x_1 : obj) (x_2 : obj) (x_3 : obj) : obj :=
+      let x_4 : u64 := unbox x_1;
+      dec x_1;
+      let x_5 : u64 := unbox x_2;
+      dec x_2;
+      let x_6 : u64 := unbox x_3;
+      dec x_3;
+      let x_7 : u64 := direct x_4 x_5 x_6;
+      let x_8 : obj := box x_7;
+      ret x_8
+[Compiler.IR] [result]
+    def tuples (x_1 : obj) (x_2 : u64) (x_3 : u64) : obj :=
+      let x_4 : u8 := UInt64.decEq x_2 x_3;
+      case x_4 : u8 of
+      Bool.false →
+        let x_5 : tobj := proj[0] x_1;
+        let x_6 : tobj := proj[1] x_1;
+        block_1 (x_7 : tobj) (x_8 : u8) :=
+          let x_9 : u64 := unbox x_5;
+          dec x_5;
+          let x_10 : u64 := unbox x_6;
+          let x_11 : u64 := UInt64.add x_9 x_10;
+          let x_12 : tobj := box x_11;
+          block_2 (x_13 : obj) :=
+            let x_14 : u64 := 1;
+            let x_15 : u64 := UInt64.add x_2 x_14;
+            let x_16 : obj := tuples x_13 x_15 x_3;
+            ret x_16;
+          case x_8 : u8 of
+          Bool.false →
+            set x_7[1] := x_12;
+            set x_7[0] := x_6;
+            jmp block_2 x_7
+          Bool.true →
+            let x_17 : obj := ctor_0[Prod.mk] x_6 x_12;
+            jmp block_2 x_17;
+        let x_18 : u8 := isShared x_1;
+        case x_18 : u8 of
+        Bool.false →
+          jmp block_1 x_1 x_18
+        Bool.true →
+          inc x_6;
+          inc x_5;
+          dec x_1;
+          jmp block_1 ◾ x_18
+      Bool.true →
+        ret x_1
+    def tuples._boxed (x_1 : obj) (x_2 : obj) (x_3 : obj) : obj :=
+      let x_4 : u64 := unbox x_2;
+      dec x_2;
+      let x_5 : u64 := unbox x_3;
+      dec x_3;
+      let x_6 : obj := tuples x_1 x_4 x_5;
+      ret x_6
+[Compiler.IR] [result]
+    def bigNumbers (x_1 : tobj) (x_2 : tobj) (x_3 : @& tobj) : tobj :=
+      let x_4 : u8 := Nat.decEq x_2 x_3;
+      case x_4 : u8 of
+      Bool.false →
+        let x_5 : tobj := Nat.add x_1 x_2;
+        dec x_1;
+        let x_6 : tagged := 1;
+        let x_7 : tobj := Nat.add x_2 x_6;
+        dec x_2;
+        let x_8 : tobj := bigNumbers x_5 x_7 x_3;
+        ret x_8
+      Bool.true →
+        dec x_2;
+        ret x_1
+    def bigNumbers._boxed (x_1 : tobj) (x_2 : tobj) (x_3 : tobj) : tobj :=
+      let x_4 : tobj := bigNumbers x_1 x_2 x_3;
+      dec x_3;
+      ret x_4
+[Compiler.IR] [result]
+    def readOwned (x_1 : obj) (x_2 : usize) : u64 :=
+      let x_3 : tobj := USize.toNat x_2;
+      let x_4 : tagged := ByteArray.size x_1;
+      let x_5 : u8 := Nat.decLt x_3 x_4;
+      dec x_3;
+      case x_5 : u8 of
+      Bool.false →
+        dec x_1;
+        let x_6 : u64 := 0;
+        ret x_6
+      Bool.true →
+        let x_7 : u8 := ByteArray.uget x_1 x_2 ◾;
+        dec x_1;
+        let x_8 : u64 := UInt8.toUInt64 x_7;
+        ret x_8
+    def readOwned._boxed (x_1 : obj) (x_2 : tobj) : obj :=
+      let x_3 : usize := unbox x_2;
+      dec x_2;
+      let x_4 : u64 := readOwned x_1 x_3;
+      let x_5 : obj := box x_4;
+      ret x_5
+[Compiler.IR] [result]
+    def readBorrowed (x_1 : @& obj) (x_2 : usize) : u64 :=
+      let x_3 : tobj := USize.toNat x_2;
+      let x_4 : tagged := ByteArray.size x_1;
+      let x_5 : u8 := Nat.decLt x_3 x_4;
+      dec x_3;
+      case x_5 : u8 of
+      Bool.false →
+        let x_6 : u64 := 0;
+        ret x_6
+      Bool.true →
+        let x_7 : u8 := ByteArray.uget x_1 x_2 ◾;
+        let x_8 : u64 := UInt8.toUInt64 x_7;
+        ret x_8
+    def readBorrowed._boxed (x_1 : obj) (x_2 : tobj) : obj :=
+      let x_3 : usize := unbox x_2;
+      dec x_2;
+      let x_4 : u64 := readBorrowed x_1 x_3;
+      dec x_1;
+      let x_5 : obj := box x_4;
+      ret x_5
+[Compiler.IR] [result]
+    def counted (x_1 : obj) (x_2 : u64) (x_3 : usize) (x_4 : usize) : u64 :=
+      let x_5 : u8 := USize.decEq x_3 x_4;
+      case x_5 : u8 of
+      Bool.false →
+        inc x_1;
+        let x_6 : u64 := readOwned x_1 x_3;
+        let x_7 : u64 := UInt64.add x_2 x_6;
+        let x_8 : usize := 1;
+        let x_9 : usize := USize.add x_3 x_8;
+        let x_10 : u64 := counted x_1 x_7 x_9 x_4;
+        ret x_10
+      Bool.true →
+        dec x_1;
+        ret x_2
+    def counted._boxed (x_1 : obj) (x_2 : obj) (x_3 : tobj) (x_4 : tobj) : obj :=
+      let x_5 : u64 := unbox x_2;
+      dec x_2;
+      let x_6 : usize := unbox x_3;
+      dec x_3;
+      let x_7 : usize := unbox x_4;
+      dec x_4;
+      let x_8 : u64 := counted x_1 x_5 x_6 x_7;
+      let x_9 : obj := box x_8;
+      ret x_9
+[Compiler.IR] [result]
+    def uncounted (x_1 : @& obj) (x_2 : u64) (x_3 : usize) (x_4 : usize) : u64 :=
+      let x_5 : u8 := USize.decEq x_3 x_4;
+      case x_5 : u8 of
+      Bool.false →
+        let x_6 : u64 := readBorrowed x_1 x_3;
+        let x_7 : u64 := UInt64.add x_2 x_6;
+        let x_8 : usize := 1;
+        let x_9 : usize := USize.add x_3 x_8;
+        let x_10 : u64 := uncounted x_1 x_7 x_9 x_4;
+        ret x_10
+      Bool.true →
+        ret x_2
+    def uncounted._boxed (x_1 : obj) (x_2 : obj) (x_3 : tobj) (x_4 : tobj) : obj :=
+      let x_5 : u64 := unbox x_2;
+      dec x_2;
+      let x_6 : usize := unbox x_3;
+      dec x_3;
+      let x_7 : usize := unbox x_4;
+      dec x_4;
+      let x_8 : u64 := uncounted x_1 x_5 x_6 x_7;
+      dec x_1;
+      let x_9 : obj := box x_8;
+      ret x_9

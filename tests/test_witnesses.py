@@ -1,7 +1,9 @@
+import pydantic
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from lean_perf.models import Witness
 from lean_perf.witnesses import excerpt
 
 IR = """; ModuleID = 'sum.c'
@@ -34,3 +36,20 @@ def test_excerpt_is_a_contiguous_run_starting_at_the_match(lines: list[str]):
     text = "\n".join(["start", *lines])
     out = excerpt(text, ["^start$"], "^}").splitlines()
     assert out == ["start", *lines][: len(out)]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        {},
+        {"module": "M", "command": ["lean"]},
+        {"module": "M", "stage": "c", "functions": ["f"]},
+        {"command": ["lean"], "functions": ["f"]},
+        {"module": "M", "functions": ["f"], "select": ["^def f"]},
+    ],
+)
+def test_a_witness_names_one_source_and_one_way_to_pick_from_it(source: dict):
+    fields = {"claim": "c", "sources": ["M.lean"], "check": "CHECK: x"}
+    assert Witness.model_validate(fields | {"module": "M", "functions": ["f"]})
+    with pytest.raises(pydantic.ValidationError):
+        Witness.model_validate(fields | source)

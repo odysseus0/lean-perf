@@ -1,39 +1,43 @@
-# `lean-perf` Operational Design
+# Design
 
-Software and operational architecture of the `lean-perf` package.
+## `costs` reads the compiler's IR
 
-## Operational Ends
+The IR is the last stage that keeps Lean's own names while boxing, allocation
+and reference counts are already explicit. The C below it is a line-by-line
+rendering with the names mangled. The compiler passes above it haven't placed
+the reference counts yet, so a copy can't be seen there.
 
-1. **Portability across machines and evaluators:** Any collaborator, cloud VM, Copybara export, or external ACM evaluator can pick up the exact lab state and reproduce or continue the work from the checked-out tree alone.
-2. **Low-friction exploration without losing causal auditability:** `main` stays free to squash, rebase, and `git reset --hard` during exploration while every dead end remains readable afterward.
+An update copies when something else still holds the object. `costs` follows
+the IR's jumps and reports an update when the object, or a record it was read
+out of, is named again on some path after the update. It says "copies" only
+for that case, and follows updates through the module's own functions but not
+into other modules. The other four costs are single instructions.
 
-## Orthogonal Axes & Consumer Profiles
+By default it lists what a loop repeats: functions on a call cycle, and what
+they call. Lean compiles a loop to a recursive function, so that finds the
+module's own loops. A closure that another module's loop runs shows only with
+`--all`.
 
-Every consumer profile projects onto three independent axes (VCS/transport drops out because every Source of Record is a plain file in the tree):
+It gives no score and no advice. The IR doesn't say how often a branch runs or
+how large the data is, so ranking the lines would be a guess, and the reader
+has a profiler and a timer.
 
-| Axis | Orthogonal choices | Owns |
-|---|---|---|
-| **1. Workflow (Bounded Context)** | **Explore** (`Trial` + `quick`) vs. **Verify** (`Experiment` + `Claim` + `Witness`) | Which subcommands and SoR files are touched. |
-| **2. Packaging / Build Adapter** | **`uv` core** (baseline) + optional **`flake.nix`** + optional **`BUILD.bazel`** | How `lean-perf` is installed, locked, and tested. Zero effect on measurements. |
-| **3. Run Backend** | **Isolated** (`BenchExec` + `perf` + idle gate) vs. **Unisolated** (`--unisolated`) | Fidelity of a Run (`isolated`, hardware PMU counters vs. wall time only). |
+## `compare` holds nothing
 
-Host OS/VM is not a fourth axis — it is an environment constraint selecting which backend is available: Linux with delegated cgroup v2 + PMU supports **Isolated**; macOS and restricted containers/VMs fall back to **Unisolated** (`--unisolated`).
+It takes two commands, runs them in alternation and prints the answer. Slow
+drift on a shared machine then falls on both. The user keeps the old binary. An
+earlier version timed one command at a time, stored each result under its
+commit and kept a log of attempts; git and the agent's own notes already do
+that, and timing one after the other measured the drift too.
 
-Consumer coordinates:
-- **Monorepo user / agent:** `(Explore + Verify, uv + Nix + Bazel, Unisolated on macOS / Isolated on Linux)`
-- **External skill user:** `(Explore + Verify, uv [+ optional Nix], Unisolated or Isolated)`
-- **ACM / paper evaluator:** `(Verify only, uv or Nix, Isolated on Linux [or Unisolated smoke check])`
+## `run` never checks out another commit
 
-## Key Architectural Trade-offs
+Every variant in `experiments.toml` builds from the current tree. Building old
+commits in temporary worktrees throws away `.lake/build`, breaks when the build
+script has changed, and fails for a reader who has a release without history.
 
-### Plain `.patch` files over hidden git refs (`refs/perf/*`)
+## Isolation is optional
 
-**Choice:** `lean-perf record` stores the commit SHA in `perf/ledger.jsonl` and writes a plain-text diff to `perf/patches/<run_id>.patch` on `revert` (or `--save-patch`), following the W&B / MLflow pattern rather than DVC's custom `refs/exps/*`.
-
-**Why:** Custom git refs are invisible in normal git/GitHub UIs, local-only by default (vanishing across MacBook ↔ cloud VM handoffs), and stripped by Copybara exports and release tarballs. Plain `.patch` files never mutate `.git/`, travel automatically with the tree, and stay `cat`-readable after squashes or resets.
-
-### Git-free Runs (`experiments.toml`)
-
-**Choice:** `lean-perf run` never runs `git checkout` or `git worktree`; every Variant in `experiments.toml` is a buildable command/flag in the current tree.
-
-**Why:** Building old commits in ephemeral worktrees blows away incremental build caches (`.lake/build`, `target/`), breaks across build-script drift, and fails for external evaluators running from a tarball without git history. In live repos, expose ablations via runtime/compile flags; in standalone paper artifacts, place distinct implementations side-by-side only when their data structures differ.
+`run` uses BenchExec, `perf` and an idle check where Linux allows it.
+`--unisolated` records the load and measures anyway, because a laptop or an
+agent's cloud machine may never be idle, and `check` prints a warning for it.

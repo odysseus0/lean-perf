@@ -1,4 +1,4 @@
-"""Pydantic models for every file the harness reads or writes."""
+"""Pydantic models for every file lean-perf reads or writes."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ class Frozen(BaseModel):
 class Program(Frozen):
     """One binary and how to build it.
 
-    `build` is an argv run from the artifact's root, in which `{out}` stands
+    `build` is an argv run from the root, in which `{out}` stands
     for `out`, the binary's path under the root. `sources` are the files it
     is built from, hashed into each results file.
     """
@@ -41,7 +41,7 @@ class Variant(Frozen):
 
 
 class Experiment(Frozen):
-    """A table or figure of the paper: the variants it compares, under one protocol.
+    """The variants compared, under one protocol.
 
     `timer` is the output key holding the program's own time per unit, in
     nanoseconds; without it the run's wall time is used. `unit` is the
@@ -50,7 +50,6 @@ class Experiment(Frozen):
     """
 
     title: str
-    section: str
     rounds: int = Field(ge=1)
     args: list[str] = []
     events: str = "none"
@@ -148,7 +147,7 @@ class Band(Frozen):
 
 
 class Claim(Frozen):
-    """A sentence of the paper and the measurement that must hold for it.
+    """A sentence you publish, and what must hold for it.
 
     kind ratio: median(metric of `of`) / median(metric of `to`) lies in band.
       It names the one factor (`change`) in which `of` and `to` differ, or,
@@ -240,14 +239,9 @@ class Sample(Frozen):
 
 
 class Run(Frozen):
-    """Everything one experiment or quick screen produced on one machine."""
+    """Everything one experiment produced on one machine."""
 
     schema_version: int = 1
-    tier: Literal["quick", "gate"] = "gate"
-    commit: str = ""
-    dirty: bool = False
-    oracle: str = ""
-    command: list[str] = Field(default_factory=list)
     experiment: str
     started: str
     machine: Machine
@@ -258,38 +252,21 @@ class Run(Frozen):
     idle: list[IdleCheck] = Field(default_factory=list)
 
 
-class Trial(Frozen):
-    """One exploration Trial recorded as a line in perf/ledger.jsonl."""
-
-    schema_version: int = 1
-    timestamp_utc: str
-    parents: list[str] = Field(default_factory=list)
-    commit: str
-    run_id: str
-    run_ids: list[str] = Field(default_factory=list)
-    hypothesis: str
-    decision: Literal["keep", "revert", "inconclusive"]
-    learned: str
-    patch: str = ""
-
-    def all_run_ids(self) -> list[str]:
-        return self.run_ids if self.run_ids else [self.run_id]
-
-
 class Witness(Frozen):
-    """Captured compiler, IR, C, or assembly output verified by FileCheck directives.
+    """An excerpt of compiler output, and the FileCheck directives it must satisfy.
 
-    `command` is an argv run from the artifact's root whose output is the
-    evidence (generated assembly, IR, a compiler trace, a disassembly).
-    Each `select` regex starts an excerpt that runs to the first line
-    matching `end` after it; with no `select`, the whole output is kept.
-    `sources` are hashed into the witness's header. `check` holds FileCheck
-    directives run against the witness.
+    The output is a Lean `module`'s IR or generated C (`stage`), or whatever
+    the argv `command`, run from the root, prints. The excerpt is the IR of
+    each of `functions`, or, for each `select` regex, the lines from its first
+    match to the next line matching `end`, or everything. `sources` are hashed
+    into the witness's header. `check` holds the directives.
     """
 
     claim: str
-    section: str
-    command: list[str] = Field(min_length=1)
+    module: str = ""
+    stage: Literal["ir", "c"] = "ir"
+    functions: list[str] = []
+    command: list[str] = []
     sources: list[str] = Field(min_length=1)
     select: list[str] = []
     end: str = "^}"
@@ -297,7 +274,13 @@ class Witness(Frozen):
     check: str
 
     @model_validator(mode="after")
-    def has_directives(self) -> Witness:
+    def complete(self) -> Witness:
+        if bool(self.module) == bool(self.command):
+            raise ValueError("a witness names a Lean module or a command")
+        if self.functions and not (self.module and self.stage == "ir"):
+            raise ValueError("`functions` picks from a module's IR; use `select` elsewhere")
+        if self.functions and self.select:
+            raise ValueError("a witness has `functions` or `select`, not both")
         if "CHECK" not in self.check:
             raise ValueError("a witness carries FileCheck directives")
         return self

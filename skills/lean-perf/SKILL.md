@@ -15,30 +15,60 @@ A change counts only when all of these are true.
 
 - **It does the same work.** The output, or a count that would expose skipped
   work such as the number of states found, matches the original on every run
-  you time. A proof that covers the change also counts.
+  you time. `lean-perf compare` checks this. A proof that covers the change
+  also counts.
 - **The gain survives a second set of runs** taken after you chose the change,
-  with old and new alternating, and its 95% interval excludes 1.
+  with old and new alternating, and its 95% interval excludes 1. One
+  `lean-perf compare` is one such set.
 - **The gain reaches the user.** It shows in the time of the whole program, on
   an input you did not tune on.
 - **An explanation is checked where it would show.** If you say a value is no
-  longer boxed, the generated C shows it. Without that, report the speedup and
-  leave the cause open.
-- **Every part of the final patch still pays.** Take each part out and measure
+  longer boxed, the compiler's output shows it: `lean-perf costs <Module>
+  <function>` prints it. Without that, report the speedup and leave the cause
+  open.
+- **Every part of the final patch still pays.** Take each part out and compare
   again; drop the ones that change nothing.
 
 Report what you tried and dropped too.
 
-## What is here
+## The tool
+
+Install with `uv tool install git+https://github.com/odysseus0/lean-perf`, and
+run it in the Lake project.
+
+**`lean-perf costs <Module>`** lists, for each function a loop runs, where five
+costs of compiled Lean appear. The word at the left of a line is a section of
+[references/lean-costs.md](references/lean-costs.md), which says what gets
+around it. Add a function's name to read its IR.
+
+- It shows where a cost is, not how much time it takes. A profiler shows which
+  functions matter; a `copies` line inside a loop is worth a look first, since
+  its cost grows with the data.
+- It reads one module and follows no call into another. A copy it can't see is
+  still possible: `dbgTraceIfShared` settles it at run time.
+
+**`lean-perf compare "<old command>" "<new command>"`** times the two in random
+alternation. Keep the old binary: `cp .lake/build/bin/app /tmp/app-old`.
+
+- `--counts states,depth` compares those `key=value` fields when the full
+  output includes times. Exit code 1 means the two did different work.
+- *inconclusive* means this run can't tell. Raise `--rounds`, or use an input
+  that runs longer; process start-up hides a gain in a program of a few
+  milliseconds.
+- `--metric ns_per_item` compares a number the program prints.
+
+**`lean-perf run` and `check`** are for numbers you publish: experiments on
+isolated cores with hardware counters, and a check that fails when a stated
+number or a statement about compiled code stops being true. The
+[example](https://github.com/odysseus0/lean-perf/tree/main/examples/silent-copy)
+has one of each file they read, and the
+[glossary](https://github.com/odysseus0/lean-perf/blob/main/docs/GLOSSARY.md)
+their terms.
+
+## References
 
 - [references/lean-costs.md](references/lean-costs.md): where compiled Lean
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
 - [references/tooling.md](references/tooling.md): how to print each stage from
   Lean to assembly.
-- `lean-perf --help`: the measuring tool, installed with
-  `uv tool install git+https://github.com/odysseus0/lean-perf`. `quick` and `compare`
-  give a ratio with its interval, `run` a careful experiment with hardware
-  counters, and `check` fails when a stated number or a statement about
-  compiler output stops being true. Its [README](https://github.com/odysseus0/lean-perf)
-  has the commands and its
-  [glossary](https://github.com/odysseus0/lean-perf/blob/main/docs/GLOSSARY.md) the terms.
