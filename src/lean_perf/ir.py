@@ -131,7 +131,7 @@ def find(functions: list[Function], name: str) -> Function:
     raise SystemExit(f"error: no function {name} in the compiled module (it may be inlined away)")
 
 
-def _lake(root: Path, *args: str) -> str:
+def lake(root: Path, *args: str) -> str:
     try:
         p = subprocess.run(["lake", *args], cwd=root, capture_output=True, text=True, check=False)
     except FileNotFoundError:
@@ -148,9 +148,9 @@ def emit(root: Path, module: str, stage: str = "ir") -> str:
     `module` is a module name, or for the IR also the path of a Lean file.
     """
     if stage == "c":
-        path = _lake(root, "query", f"+{module}:c").strip().splitlines()[-1]
+        path = lake(root, "query", f"+{module}:c").strip().splitlines()[-1]
         return (root / path).read_text()
     if module.endswith(".lean"):
-        return _lake(root, "lean", module, "--", *TRACE)
-    source = _lake(root, "query", f"+{module}:lean").strip().splitlines()[-1]
-    return _lake(root, "lean", source, "--", *TRACE)
+        return lake(root, "lean", module, "--", *TRACE)
+    source = lake(root, "query", f"+{module}:lean").strip().splitlines()[-1]
+    return lake(root, "lean", source, "--", *TRACE)

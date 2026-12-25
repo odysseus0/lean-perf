@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   measured in the case study.
 - `lean-perf costs <Module>` lists, function by function, where five costs of
   compiled Lean appear in the compiler's output, and prints a function's IR.
+- `lean-perf layout <Module> "<Type>"` prints how a type is stored: the place
+  of each field, the pointers to its data, and the heap objects and bytes of a
+  value. It runs `#layout`, a Lean command in `src/lean_perf/Layout.lean`.
 - `lean-perf compare "<old>" "<new>"` runs two commands in random alternation,
   checks that they do the same work, and gives the ratio with its 95% interval.
 - A Witness can name a Lean `module` and `functions` in place of a command.

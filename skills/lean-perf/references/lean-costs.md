@@ -21,7 +21,8 @@ values, and a wide scalar such as `UInt64` or `Float` gets
 
 - **Touches:** programs that keep many small records, numeric arrays, or keys
   in hash tables. They pay in allocation and in cache misses.
-- **See it:** `data` in `lean-perf costs`; `lean_alloc_ctor` and `lean_box_uint64` in the generated C;
+- **See it:** `data` in `lean-perf costs`; `lean-perf layout` for the pointers
+  and bytes of one type; `lean_alloc_ctor` and `lean_box_uint64` in the generated C;
   cache misses that grow with the data.
 - **Gets around it:** scalars and one-field structures, which stay unboxed;
   several small fields packed into one word; `ByteArray` or `FloatArray` for

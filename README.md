@@ -81,6 +81,21 @@ same work: distinct=7929, sum=100000 in every run
 wall: 171.9 ms -> 6.071 ms, new/old 0.0353 (95% CI 0.0319 to 0.0392, 10 rounds): faster
 ```
 
+`layout` shows how a type is stored, and how many pointers lead to its data:
+
+```sh
+lean-perf layout Tally "Array Tally"
+```
+
+```
+Array Tally: pointer to 24 bytes + 8 per slot of capacity
+  [i]  Tally  pointer to 24 bytes, tag 0
+    counts    ByteArray  at 8: pointer to 24 bytes + 1 per byte of capacity
+    distinct  Nat        at 16: boxed scalar below 2^63, else pointer to a big integer
+```
+
+Offsets count from the start of the object, whose first 8 bytes are its header.
+
 To keep a result checkable, write it down as a claim. The example's
 [`claims.toml`](examples/silent-copy/claims.toml) says the first version is at
 least ten times slower per step, and
@@ -111,8 +126,8 @@ found about Lean, and leaves the search to it.
 - **Facts.** [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md): data
   behind pointers, hidden copies, abstractions the compiler leaves in, `Nat`
   arithmetic, and threads that write to what they only read.
-- **Tool.** `costs` shows where those five are in your code, `compare` whether
-  a change helped, `run` and `check` keep a published number from going stale.
+- **Tool.** `costs` shows where those five are in your code, `layout` what a
+  type takes in memory, `compare` whether a change helped, `run` and `check` keep a published number from going stale.
 
 `costs` says where a cost is, not how much time it takes: most of what it lists
 won't matter in your program. To see where the time goes, use a profiler such

@@ -47,6 +47,18 @@ around it. Add a function's name to read its IR.
 - It reads one module and follows no call into another. A copy it can't see is
   still possible: `dbgTraceIfShared` settles it at run time.
 
+**`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
+fields are erased, which sit in the object as scalars and at which byte, which
+are pointers and to what, and the heap objects and bytes of one value.
+
+- `Fin 3 = Nat` means that one field is left at run time and is stored in place
+  of the structure.
+- *at least* means that the rest depends on the value: the capacity of an
+  array, the length of a string, a number too big for a word, the constructor
+  that was used, or pointers past `--depth`.
+- The totals assume that nothing is shared. A value that points to one object
+  twice needs less.
+
 **`lean-perf compare "<old command>" "<new command>"`** times the two in random
 alternation. Keep the old binary: `cp .lake/build/bin/app /tmp/app-old`.
 

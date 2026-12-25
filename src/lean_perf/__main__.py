@@ -10,7 +10,18 @@ from typing import Annotated
 
 from cyclopts import App, Parameter
 
-from lean_perf import build, check, compare, costs, execute, idle, runner, summary, witnesses
+from lean_perf import (
+    build,
+    check,
+    compare,
+    costs,
+    execute,
+    idle,
+    layout,
+    runner,
+    summary,
+    witnesses,
+)
 from lean_perf.models import Experiments, Witnesses
 
 app = App(
@@ -50,6 +61,19 @@ def cmd_costs(
 ) -> int:
     """List, function by function, where a Lean module's hidden costs are."""
     print(costs.show(_ctx.root, module, list(functions), everything))
+    return 0
+
+
+@app.command(name="layout", group="Look")
+def cmd_layout(
+    module: Annotated[str, Parameter(help="a Lean module (`Foo.Bar`) of the Lake project")],
+    *types: Annotated[str, Parameter(help='Lean types, as in "Array UInt64"')],
+    depth: Annotated[int, Parameter(help="how many pointers to follow from the value")] = 2,
+) -> int:
+    """Show how types are stored: scalars, pointers, heap objects and bytes."""
+    if not types:
+        raise SystemExit("error: provide at least one type")
+    print(layout.show(_ctx.root, module, list(types), depth))
     return 0
 
 

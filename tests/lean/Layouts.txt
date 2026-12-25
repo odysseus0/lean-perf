@@ -1,0 +1,628 @@
+Bool: 1 byte, not on the heap; where a pointer is needed, boxed scalar
+Color: 1 byte, not on the heap; where a pointer is needed, boxed scalar
+Unit: boxed scalar
+UInt8: 1 byte, not on the heap; where a pointer is needed, boxed scalar
+UInt16: 2 bytes, not on the heap; where a pointer is needed, boxed scalar
+UInt32: 4 bytes, not on the heap; where a pointer is needed, boxed scalar
+UInt64: 8 bytes, not on the heap; where a pointer is needed, pointer to a box of 16 bytes
+USize: 8 bytes, not on the heap; where a pointer is needed, pointer to a box of 16 bytes
+Float: 8 bytes, not on the heap; where a pointer is needed, pointer to a box of 16 bytes
+Float32: 4 bytes, not on the heap; where a pointer is needed, pointer to a box of 16 bytes
+Char = UInt32: 4 bytes, not on the heap; where a pointer is needed, boxed scalar
+Meters = Float: 8 bytes, not on the heap; where a pointer is needed, pointer to a box of 16 bytes
+Mixed: pointer
+  mk  96 bytes, tag 0; with all it points to, at least 2 objects, 128 bytes
+    a         UInt8           at 86: 1 byte
+    name      String          at 8: pointer to 32 bytes + 1 per byte of capacity
+    b         UInt64          at 48: 8 bytes
+    c         UInt16          at 84: 2 bytes
+    count     Nat             at 16: boxed scalar below 2^63, else pointer to a big integer
+    d         USize           at 32: 8 bytes
+    e         Float           at 56: 8 bytes
+    f         UInt32          at 72: 4 bytes
+    g         Float32         at 76: 4 bytes
+    flag      Bool            at 87: 1 byte
+    color     Color           at 88: 1 byte
+    letter    Char = UInt32   at 80: 4 bytes
+    index     Fin 10 = Nat    at 24: boxed scalar below 2^63, else pointer to a big integer
+    height    Meters = Float  at 64: 8 bytes
+    positive  count > 0       erased
+    h         USize           at 40: 8 bytes
+Point: pointer
+  mk  24 bytes, tag 0; with all it points to, 1 object, 24 bytes
+    x  Float  at 8: 8 bytes
+    y  Float  at 16: 8 bytes
+Nested: pointer
+  mk  48 bytes, tag 0; with all it points to, at least 4 objects, 112 bytes
+    origin  Point           at 8: pointer to 24 bytes, tag 0
+      x  Float  at 8: 8 bytes
+      y  Float  at 16: 8 bytes
+    pair    UInt64 × UInt8  at 16: pointer to 24 bytes, tag 0
+      fst  UInt64  at 8: pointer to a box of 16 bytes
+      snd  UInt8   at 16: boxed scalar
+    none    Option Point    at 24: pointer or boxed scalar
+      none  boxed scalar 0
+      some  16 bytes, tag 1
+        val  Point  at 8: pointer, Point as above
+    some    Option Point    at 32: pointer or boxed scalar, Option Point as above
+    unit    Unit            at 40: boxed scalar
+Option Nat: pointer or boxed scalar
+  none  boxed scalar 0
+  some  16 bytes, tag 1; with all it points to, at least 1 object, 16 bytes
+    val  Nat  at 8: boxed scalar below 2^63, else pointer to a big integer
+Option Side: pointer or boxed scalar
+  none  boxed scalar 0
+  some  16 bytes, tag 1; with all it points to, at least 2 objects, 56 bytes
+    val  Side  at 8: pointer
+      nested  16 bytes, tag 0
+        point  Point  at 8: pointer to 24 bytes, tag 0
+          x  Float  at 8: 8 bytes
+          y  Float  at 16: 8 bytes
+      flat    48 bytes, tag 1
+        a  UInt64  at 8: 8 bytes
+        b  UInt64  at 16: 8 bytes
+        c  UInt64  at 24: 8 bytes
+        d  UInt64  at 32: 8 bytes
+        e  UInt64  at 40: 8 bytes
+Nat × UInt64: pointer
+  mk  24 bytes, tag 0; with all it points to, at least 2 objects, 40 bytes
+    fst  Nat     at 8: boxed scalar below 2^63, else pointer to a big integer
+    snd  UInt64  at 16: pointer to a box of 16 bytes
+Float × UInt32: pointer
+  mk  24 bytes, tag 0; with all it points to, 2 objects, 40 bytes
+    fst  Float   at 8: pointer to a box of 16 bytes
+    snd  UInt32  at 16: boxed scalar
+Positive = Nat: boxed scalar below 2^63, else pointer to a big integer
+Fin 10 = Nat: boxed scalar below 2^63, else pointer to a big integer
+Shape: pointer or boxed scalar
+  empty    boxed scalar 0
+  circle   16 bytes, tag 1; with all it points to, 1 object, 16 bytes
+    radius  Float  at 8: 8 bytes
+  square   24 bytes, tag 2; with all it points to, at least 1 object, 24 bytes
+    side    Nat   at 8: boxed scalar below 2^63, else pointer to a big integer
+    filled  Bool  at 16: 1 byte
+  named    24 bytes, tag 3; with all it points to, at least 2 objects, 56 bytes
+    name   String  at 8: pointer to 32 bytes + 1 per byte of capacity
+    shape  Shape   at 16: pointer or boxed scalar, Shape as above
+  unknown  boxed scalar 4
+Tree: pointer
+  leaf  24 bytes, tag 0; with all it points to, 1 object, 24 bytes
+    size   UInt64  at 8: 8 bytes
+    value  UInt32  at 16: 4 bytes
+  node  32 bytes, tag 1; with all it points to, at least 1 object, 32 bytes
+    size   UInt64  at 24: 8 bytes
+    left   Tree    at 8: pointer, Tree as above
+    right  Tree    at 16: pointer, Tree as above
+Wide: pointer
+  mk  2056 bytes + a spill object of 2048 + a spill object of 24, tag 0; with all it points to, at least 3 objects, 4128 bytes
+    f0    Nat     at 8: boxed scalar below 2^63, else pointer to a big integer
+    f1    Nat     at 16: boxed scalar below 2^63, else pointer to a big integer
+    f2    Nat     at 24: boxed scalar below 2^63, else pointer to a big integer
+    f3    Nat     at 32: boxed scalar below 2^63, else pointer to a big integer
+    f4    Nat     at 40: boxed scalar below 2^63, else pointer to a big integer
+    f5    Nat     at 48: boxed scalar below 2^63, else pointer to a big integer
+    f6    Nat     at 56: boxed scalar below 2^63, else pointer to a big integer
+    f7    Nat     at 64: boxed scalar below 2^63, else pointer to a big integer
+    f8    Nat     at 72: boxed scalar below 2^63, else pointer to a big integer
+    f9    Nat     at 80: boxed scalar below 2^63, else pointer to a big integer
+    f10   Nat     at 88: boxed scalar below 2^63, else pointer to a big integer
+    f11   Nat     at 96: boxed scalar below 2^63, else pointer to a big integer
+    f12   Nat     at 104: boxed scalar below 2^63, else pointer to a big integer
+    f13   Nat     at 112: boxed scalar below 2^63, else pointer to a big integer
+    f14   Nat     at 120: boxed scalar below 2^63, else pointer to a big integer
+    f15   Nat     at 128: boxed scalar below 2^63, else pointer to a big integer
+    f16   Nat     at 136: boxed scalar below 2^63, else pointer to a big integer
+    f17   Nat     at 144: boxed scalar below 2^63, else pointer to a big integer
+    f18   Nat     at 152: boxed scalar below 2^63, else pointer to a big integer
+    f19   Nat     at 160: boxed scalar below 2^63, else pointer to a big integer
+    f20   Nat     at 168: boxed scalar below 2^63, else pointer to a big integer
+    f21   Nat     at 176: boxed scalar below 2^63, else pointer to a big integer
+    f22   Nat     at 184: boxed scalar below 2^63, else pointer to a big integer
+    f23   Nat     at 192: boxed scalar below 2^63, else pointer to a big integer
+    f24   Nat     at 200: boxed scalar below 2^63, else pointer to a big integer
+    f25   Nat     at 208: boxed scalar below 2^63, else pointer to a big integer
+    f26   Nat     at 216: boxed scalar below 2^63, else pointer to a big integer
+    f27   Nat     at 224: boxed scalar below 2^63, else pointer to a big integer
+    f28   Nat     at 232: boxed scalar below 2^63, else pointer to a big integer
+    f29   Nat     at 240: boxed scalar below 2^63, else pointer to a big integer
+    f30   Nat     at 248: boxed scalar below 2^63, else pointer to a big integer
+    f31   Nat     at 256: boxed scalar below 2^63, else pointer to a big integer
+    f32   Nat     at 264: boxed scalar below 2^63, else pointer to a big integer
+    f33   Nat     at 272: boxed scalar below 2^63, else pointer to a big integer
+    f34   Nat     at 280: boxed scalar below 2^63, else pointer to a big integer
+    f35   Nat     at 288: boxed scalar below 2^63, else pointer to a big integer
+    f36   Nat     at 296: boxed scalar below 2^63, else pointer to a big integer
+    f37   Nat     at 304: boxed scalar below 2^63, else pointer to a big integer
+    f38   Nat     at 312: boxed scalar below 2^63, else pointer to a big integer
+    f39   Nat     at 320: boxed scalar below 2^63, else pointer to a big integer
+    f40   Nat     at 328: boxed scalar below 2^63, else pointer to a big integer
+    f41   Nat     at 336: boxed scalar below 2^63, else pointer to a big integer
+    f42   Nat     at 344: boxed scalar below 2^63, else pointer to a big integer
+    f43   Nat     at 352: boxed scalar below 2^63, else pointer to a big integer
+    f44   Nat     at 360: boxed scalar below 2^63, else pointer to a big integer
+    f45   Nat     at 368: boxed scalar below 2^63, else pointer to a big integer
+    f46   Nat     at 376: boxed scalar below 2^63, else pointer to a big integer
+    f47   Nat     at 384: boxed scalar below 2^63, else pointer to a big integer
+    f48   Nat     at 392: boxed scalar below 2^63, else pointer to a big integer
+    f49   Nat     at 400: boxed scalar below 2^63, else pointer to a big integer
+    f50   Nat     at 408: boxed scalar below 2^63, else pointer to a big integer
+    f51   Nat     at 416: boxed scalar below 2^63, else pointer to a big integer
+    f52   Nat     at 424: boxed scalar below 2^63, else pointer to a big integer
+    f53   Nat     at 432: boxed scalar below 2^63, else pointer to a big integer
+    f54   Nat     at 440: boxed scalar below 2^63, else pointer to a big integer
+    f55   Nat     at 448: boxed scalar below 2^63, else pointer to a big integer
+    f56   Nat     at 456: boxed scalar below 2^63, else pointer to a big integer
+    f57   Nat     at 464: boxed scalar below 2^63, else pointer to a big integer
+    f58   Nat     at 472: boxed scalar below 2^63, else pointer to a big integer
+    f59   Nat     at 480: boxed scalar below 2^63, else pointer to a big integer
+    f60   Nat     at 488: boxed scalar below 2^63, else pointer to a big integer
+    f61   Nat     at 496: boxed scalar below 2^63, else pointer to a big integer
+    f62   Nat     at 504: boxed scalar below 2^63, else pointer to a big integer
+    f63   Nat     at 512: boxed scalar below 2^63, else pointer to a big integer
+    f64   Nat     at 520: boxed scalar below 2^63, else pointer to a big integer
+    f65   Nat     at 528: boxed scalar below 2^63, else pointer to a big integer
+    f66   Nat     at 536: boxed scalar below 2^63, else pointer to a big integer
+    f67   Nat     at 544: boxed scalar below 2^63, else pointer to a big integer
+    f68   Nat     at 552: boxed scalar below 2^63, else pointer to a big integer
+    f69   Nat     at 560: boxed scalar below 2^63, else pointer to a big integer
+    f70   Nat     at 568: boxed scalar below 2^63, else pointer to a big integer
+    f71   Nat     at 576: boxed scalar below 2^63, else pointer to a big integer
+    f72   Nat     at 584: boxed scalar below 2^63, else pointer to a big integer
+    f73   Nat     at 592: boxed scalar below 2^63, else pointer to a big integer
+    f74   Nat     at 600: boxed scalar below 2^63, else pointer to a big integer
+    f75   Nat     at 608: boxed scalar below 2^63, else pointer to a big integer
+    f76   Nat     at 616: boxed scalar below 2^63, else pointer to a big integer
+    f77   Nat     at 624: boxed scalar below 2^63, else pointer to a big integer
+    f78   Nat     at 632: boxed scalar below 2^63, else pointer to a big integer
+    f79   Nat     at 640: boxed scalar below 2^63, else pointer to a big integer
+    f80   Nat     at 648: boxed scalar below 2^63, else pointer to a big integer
+    f81   Nat     at 656: boxed scalar below 2^63, else pointer to a big integer
+    f82   Nat     at 664: boxed scalar below 2^63, else pointer to a big integer
+    f83   Nat     at 672: boxed scalar below 2^63, else pointer to a big integer
+    f84   Nat     at 680: boxed scalar below 2^63, else pointer to a big integer
+    f85   Nat     at 688: boxed scalar below 2^63, else pointer to a big integer
+    f86   Nat     at 696: boxed scalar below 2^63, else pointer to a big integer
+    f87   Nat     at 704: boxed scalar below 2^63, else pointer to a big integer
+    f88   Nat     at 712: boxed scalar below 2^63, else pointer to a big integer
+    f89   Nat     at 720: boxed scalar below 2^63, else pointer to a big integer
+    f90   Nat     at 728: boxed scalar below 2^63, else pointer to a big integer
+    f91   Nat     at 736: boxed scalar below 2^63, else pointer to a big integer
+    f92   Nat     at 744: boxed scalar below 2^63, else pointer to a big integer
+    f93   Nat     at 752: boxed scalar below 2^63, else pointer to a big integer
+    f94   Nat     at 760: boxed scalar below 2^63, else pointer to a big integer
+    f95   Nat     at 768: boxed scalar below 2^63, else pointer to a big integer
+    f96   Nat     at 776: boxed scalar below 2^63, else pointer to a big integer
+    f97   Nat     at 784: boxed scalar below 2^63, else pointer to a big integer
+    f98   Nat     at 792: boxed scalar below 2^63, else pointer to a big integer
+    f99   Nat     at 800: boxed scalar below 2^63, else pointer to a big integer
+    f100  Nat     at 808: boxed scalar below 2^63, else pointer to a big integer
+    f101  Nat     at 816: boxed scalar below 2^63, else pointer to a big integer
+    f102  Nat     at 824: boxed scalar below 2^63, else pointer to a big integer
+    f103  Nat     at 832: boxed scalar below 2^63, else pointer to a big integer
+    f104  Nat     at 840: boxed scalar below 2^63, else pointer to a big integer
+    f105  Nat     at 848: boxed scalar below 2^63, else pointer to a big integer
+    f106  Nat     at 856: boxed scalar below 2^63, else pointer to a big integer
+    f107  Nat     at 864: boxed scalar below 2^63, else pointer to a big integer
+    f108  Nat     at 872: boxed scalar below 2^63, else pointer to a big integer
+    f109  Nat     at 880: boxed scalar below 2^63, else pointer to a big integer
+    f110  Nat     at 888: boxed scalar below 2^63, else pointer to a big integer
+    f111  Nat     at 896: boxed scalar below 2^63, else pointer to a big integer
+    f112  Nat     at 904: boxed scalar below 2^63, else pointer to a big integer
+    f113  Nat     at 912: boxed scalar below 2^63, else pointer to a big integer
+    f114  Nat     at 920: boxed scalar below 2^63, else pointer to a big integer
+    f115  Nat     at 928: boxed scalar below 2^63, else pointer to a big integer
+    f116  Nat     at 936: boxed scalar below 2^63, else pointer to a big integer
+    f117  Nat     at 944: boxed scalar below 2^63, else pointer to a big integer
+    f118  Nat     at 952: boxed scalar below 2^63, else pointer to a big integer
+    f119  Nat     at 960: boxed scalar below 2^63, else pointer to a big integer
+    f120  Nat     at 968: boxed scalar below 2^63, else pointer to a big integer
+    f121  Nat     at 976: boxed scalar below 2^63, else pointer to a big integer
+    f122  Nat     at 984: boxed scalar below 2^63, else pointer to a big integer
+    f123  Nat     at 992: boxed scalar below 2^63, else pointer to a big integer
+    f124  Nat     at 1000: boxed scalar below 2^63, else pointer to a big integer
+    f125  Nat     at 1008: boxed scalar below 2^63, else pointer to a big integer
+    f126  Nat     at 1016: boxed scalar below 2^63, else pointer to a big integer
+    f127  Nat     at 1024: boxed scalar below 2^63, else pointer to a big integer
+    f128  Nat     at 1032: boxed scalar below 2^63, else pointer to a big integer
+    f129  Nat     at 1040: boxed scalar below 2^63, else pointer to a big integer
+    f130  Nat     at 1048: boxed scalar below 2^63, else pointer to a big integer
+    f131  Nat     at 1056: boxed scalar below 2^63, else pointer to a big integer
+    f132  Nat     at 1064: boxed scalar below 2^63, else pointer to a big integer
+    f133  Nat     at 1072: boxed scalar below 2^63, else pointer to a big integer
+    f134  Nat     at 1080: boxed scalar below 2^63, else pointer to a big integer
+    f135  Nat     at 1088: boxed scalar below 2^63, else pointer to a big integer
+    f136  Nat     at 1096: boxed scalar below 2^63, else pointer to a big integer
+    f137  Nat     at 1104: boxed scalar below 2^63, else pointer to a big integer
+    f138  Nat     at 1112: boxed scalar below 2^63, else pointer to a big integer
+    f139  Nat     at 1120: boxed scalar below 2^63, else pointer to a big integer
+    f140  Nat     at 1128: boxed scalar below 2^63, else pointer to a big integer
+    f141  Nat     at 1136: boxed scalar below 2^63, else pointer to a big integer
+    f142  Nat     at 1144: boxed scalar below 2^63, else pointer to a big integer
+    f143  Nat     at 1152: boxed scalar below 2^63, else pointer to a big integer
+    f144  Nat     at 1160: boxed scalar below 2^63, else pointer to a big integer
+    f145  Nat     at 1168: boxed scalar below 2^63, else pointer to a big integer
+    f146  Nat     at 1176: boxed scalar below 2^63, else pointer to a big integer
+    f147  Nat     at 1184: boxed scalar below 2^63, else pointer to a big integer
+    f148  Nat     at 1192: boxed scalar below 2^63, else pointer to a big integer
+    f149  Nat     at 1200: boxed scalar below 2^63, else pointer to a big integer
+    f150  Nat     at 1208: boxed scalar below 2^63, else pointer to a big integer
+    f151  Nat     at 1216: boxed scalar below 2^63, else pointer to a big integer
+    f152  Nat     at 1224: boxed scalar below 2^63, else pointer to a big integer
+    f153  Nat     at 1232: boxed scalar below 2^63, else pointer to a big integer
+    f154  Nat     at 1240: boxed scalar below 2^63, else pointer to a big integer
+    f155  Nat     at 1248: boxed scalar below 2^63, else pointer to a big integer
+    f156  Nat     at 1256: boxed scalar below 2^63, else pointer to a big integer
+    f157  Nat     at 1264: boxed scalar below 2^63, else pointer to a big integer
+    f158  Nat     at 1272: boxed scalar below 2^63, else pointer to a big integer
+    f159  Nat     at 1280: boxed scalar below 2^63, else pointer to a big integer
+    f160  Nat     at 1288: boxed scalar below 2^63, else pointer to a big integer
+    f161  Nat     at 1296: boxed scalar below 2^63, else pointer to a big integer
+    f162  Nat     at 1304: boxed scalar below 2^63, else pointer to a big integer
+    f163  Nat     at 1312: boxed scalar below 2^63, else pointer to a big integer
+    f164  Nat     at 1320: boxed scalar below 2^63, else pointer to a big integer
+    f165  Nat     at 1328: boxed scalar below 2^63, else pointer to a big integer
+    f166  Nat     at 1336: boxed scalar below 2^63, else pointer to a big integer
+    f167  Nat     at 1344: boxed scalar below 2^63, else pointer to a big integer
+    f168  Nat     at 1352: boxed scalar below 2^63, else pointer to a big integer
+    f169  Nat     at 1360: boxed scalar below 2^63, else pointer to a big integer
+    f170  Nat     at 1368: boxed scalar below 2^63, else pointer to a big integer
+    f171  Nat     at 1376: boxed scalar below 2^63, else pointer to a big integer
+    f172  Nat     at 1384: boxed scalar below 2^63, else pointer to a big integer
+    f173  Nat     at 1392: boxed scalar below 2^63, else pointer to a big integer
+    f174  Nat     at 1400: boxed scalar below 2^63, else pointer to a big integer
+    f175  Nat     at 1408: boxed scalar below 2^63, else pointer to a big integer
+    f176  Nat     at 1416: boxed scalar below 2^63, else pointer to a big integer
+    f177  Nat     at 1424: boxed scalar below 2^63, else pointer to a big integer
+    f178  Nat     at 1432: boxed scalar below 2^63, else pointer to a big integer
+    f179  Nat     at 1440: boxed scalar below 2^63, else pointer to a big integer
+    f180  Nat     at 1448: boxed scalar below 2^63, else pointer to a big integer
+    f181  Nat     at 1456: boxed scalar below 2^63, else pointer to a big integer
+    f182  Nat     at 1464: boxed scalar below 2^63, else pointer to a big integer
+    f183  Nat     at 1472: boxed scalar below 2^63, else pointer to a big integer
+    f184  Nat     at 1480: boxed scalar below 2^63, else pointer to a big integer
+    f185  Nat     at 1488: boxed scalar below 2^63, else pointer to a big integer
+    f186  Nat     at 1496: boxed scalar below 2^63, else pointer to a big integer
+    f187  Nat     at 1504: boxed scalar below 2^63, else pointer to a big integer
+    f188  Nat     at 1512: boxed scalar below 2^63, else pointer to a big integer
+    f189  Nat     at 1520: boxed scalar below 2^63, else pointer to a big integer
+    f190  Nat     at 1528: boxed scalar below 2^63, else pointer to a big integer
+    f191  Nat     at 1536: boxed scalar below 2^63, else pointer to a big integer
+    f192  Nat     at 1544: boxed scalar below 2^63, else pointer to a big integer
+    f193  Nat     at 1552: boxed scalar below 2^63, else pointer to a big integer
+    f194  Nat     at 1560: boxed scalar below 2^63, else pointer to a big integer
+    f195  Nat     at 1568: boxed scalar below 2^63, else pointer to a big integer
+    f196  Nat     at 1576: boxed scalar below 2^63, else pointer to a big integer
+    f197  Nat     at 1584: boxed scalar below 2^63, else pointer to a big integer
+    f198  Nat     at 1592: boxed scalar below 2^63, else pointer to a big integer
+    f199  Nat     at 1600: boxed scalar below 2^63, else pointer to a big integer
+    f200  Nat     at 1608: boxed scalar below 2^63, else pointer to a big integer
+    f201  Nat     at 1616: boxed scalar below 2^63, else pointer to a big integer
+    f202  Nat     at 1624: boxed scalar below 2^63, else pointer to a big integer
+    f203  Nat     at 1632: boxed scalar below 2^63, else pointer to a big integer
+    f204  Nat     at 1640: boxed scalar below 2^63, else pointer to a big integer
+    f205  Nat     at 1648: boxed scalar below 2^63, else pointer to a big integer
+    f206  Nat     at 1656: boxed scalar below 2^63, else pointer to a big integer
+    f207  Nat     at 1664: boxed scalar below 2^63, else pointer to a big integer
+    f208  Nat     at 1672: boxed scalar below 2^63, else pointer to a big integer
+    f209  Nat     at 1680: boxed scalar below 2^63, else pointer to a big integer
+    f210  Nat     at 1688: boxed scalar below 2^63, else pointer to a big integer
+    f211  Nat     at 1696: boxed scalar below 2^63, else pointer to a big integer
+    f212  Nat     at 1704: boxed scalar below 2^63, else pointer to a big integer
+    f213  Nat     at 1712: boxed scalar below 2^63, else pointer to a big integer
+    f214  Nat     at 1720: boxed scalar below 2^63, else pointer to a big integer
+    f215  Nat     at 1728: boxed scalar below 2^63, else pointer to a big integer
+    f216  Nat     at 1736: boxed scalar below 2^63, else pointer to a big integer
+    f217  Nat     at 1744: boxed scalar below 2^63, else pointer to a big integer
+    f218  Nat     at 1752: boxed scalar below 2^63, else pointer to a big integer
+    f219  Nat     at 1760: boxed scalar below 2^63, else pointer to a big integer
+    f220  Nat     at 1768: boxed scalar below 2^63, else pointer to a big integer
+    f221  Nat     at 1776: boxed scalar below 2^63, else pointer to a big integer
+    f222  Nat     at 1784: boxed scalar below 2^63, else pointer to a big integer
+    f223  Nat     at 1792: boxed scalar below 2^63, else pointer to a big integer
+    f224  Nat     at 1800: boxed scalar below 2^63, else pointer to a big integer
+    f225  Nat     at 1808: boxed scalar below 2^63, else pointer to a big integer
+    f226  Nat     at 1816: boxed scalar below 2^63, else pointer to a big integer
+    f227  Nat     at 1824: boxed scalar below 2^63, else pointer to a big integer
+    f228  Nat     at 1832: boxed scalar below 2^63, else pointer to a big integer
+    f229  Nat     at 1840: boxed scalar below 2^63, else pointer to a big integer
+    f230  Nat     at 1848: boxed scalar below 2^63, else pointer to a big integer
+    f231  Nat     at 1856: boxed scalar below 2^63, else pointer to a big integer
+    f232  Nat     at 1864: boxed scalar below 2^63, else pointer to a big integer
+    f233  Nat     at 1872: boxed scalar below 2^63, else pointer to a big integer
+    f234  Nat     at 1880: boxed scalar below 2^63, else pointer to a big integer
+    f235  Nat     at 1888: boxed scalar below 2^63, else pointer to a big integer
+    f236  Nat     at 1896: boxed scalar below 2^63, else pointer to a big integer
+    f237  Nat     at 1904: boxed scalar below 2^63, else pointer to a big integer
+    f238  Nat     at 1912: boxed scalar below 2^63, else pointer to a big integer
+    f239  Nat     at 1920: boxed scalar below 2^63, else pointer to a big integer
+    f240  Nat     at 1928: boxed scalar below 2^63, else pointer to a big integer
+    f241  Nat     at 1936: boxed scalar below 2^63, else pointer to a big integer
+    f242  Nat     at 1944: boxed scalar below 2^63, else pointer to a big integer
+    f243  Nat     at 1952: boxed scalar below 2^63, else pointer to a big integer
+    f244  Nat     at 1960: boxed scalar below 2^63, else pointer to a big integer
+    f245  Nat     at 1968: boxed scalar below 2^63, else pointer to a big integer
+    f246  Nat     at 1976: boxed scalar below 2^63, else pointer to a big integer
+    f247  Nat     at 1984: boxed scalar below 2^63, else pointer to a big integer
+    f248  Nat     at 1992: boxed scalar below 2^63, else pointer to a big integer
+    f249  Nat     at 2000: boxed scalar below 2^63, else pointer to a big integer
+    f250  Nat     at 2008: boxed scalar below 2^63, else pointer to a big integer
+    f251  Nat     at 2016: boxed scalar below 2^63, else pointer to a big integer
+    f252  Nat     at 2024: boxed scalar below 2^63, else pointer to a big integer
+    f253  Nat     at 2032: boxed scalar below 2^63, else pointer to a big integer
+    f254  Nat     at 8 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f255  Nat     at 16 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f256  Nat     at 24 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f257  Nat     at 32 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f258  Nat     at 40 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f259  Nat     at 48 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f260  Nat     at 56 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f261  Nat     at 64 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f262  Nat     at 72 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f263  Nat     at 80 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f264  Nat     at 88 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f265  Nat     at 96 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f266  Nat     at 104 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f267  Nat     at 112 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f268  Nat     at 120 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f269  Nat     at 128 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f270  Nat     at 136 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f271  Nat     at 144 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f272  Nat     at 152 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f273  Nat     at 160 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f274  Nat     at 168 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f275  Nat     at 176 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f276  Nat     at 184 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f277  Nat     at 192 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f278  Nat     at 200 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f279  Nat     at 208 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f280  Nat     at 216 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f281  Nat     at 224 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f282  Nat     at 232 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f283  Nat     at 240 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f284  Nat     at 248 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f285  Nat     at 256 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f286  Nat     at 264 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f287  Nat     at 272 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f288  Nat     at 280 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f289  Nat     at 288 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f290  Nat     at 296 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f291  Nat     at 304 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f292  Nat     at 312 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f293  Nat     at 320 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f294  Nat     at 328 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f295  Nat     at 336 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f296  Nat     at 344 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f297  Nat     at 352 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f298  Nat     at 360 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f299  Nat     at 368 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f300  Nat     at 376 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f301  Nat     at 384 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f302  Nat     at 392 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f303  Nat     at 400 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f304  Nat     at 408 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f305  Nat     at 416 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f306  Nat     at 424 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f307  Nat     at 432 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f308  Nat     at 440 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f309  Nat     at 448 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f310  Nat     at 456 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f311  Nat     at 464 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f312  Nat     at 472 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f313  Nat     at 480 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f314  Nat     at 488 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f315  Nat     at 496 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f316  Nat     at 504 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f317  Nat     at 512 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f318  Nat     at 520 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f319  Nat     at 528 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f320  Nat     at 536 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f321  Nat     at 544 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f322  Nat     at 552 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f323  Nat     at 560 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f324  Nat     at 568 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f325  Nat     at 576 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f326  Nat     at 584 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f327  Nat     at 592 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f328  Nat     at 600 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f329  Nat     at 608 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f330  Nat     at 616 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f331  Nat     at 624 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f332  Nat     at 632 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f333  Nat     at 640 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f334  Nat     at 648 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f335  Nat     at 656 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f336  Nat     at 664 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f337  Nat     at 672 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f338  Nat     at 680 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f339  Nat     at 688 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f340  Nat     at 696 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f341  Nat     at 704 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f342  Nat     at 712 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f343  Nat     at 720 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f344  Nat     at 728 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f345  Nat     at 736 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f346  Nat     at 744 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f347  Nat     at 752 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f348  Nat     at 760 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f349  Nat     at 768 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f350  Nat     at 776 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f351  Nat     at 784 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f352  Nat     at 792 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f353  Nat     at 800 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f354  Nat     at 808 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f355  Nat     at 816 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f356  Nat     at 824 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f357  Nat     at 832 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f358  Nat     at 840 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f359  Nat     at 848 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f360  Nat     at 856 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f361  Nat     at 864 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f362  Nat     at 872 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f363  Nat     at 880 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f364  Nat     at 888 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f365  Nat     at 896 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f366  Nat     at 904 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f367  Nat     at 912 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f368  Nat     at 920 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f369  Nat     at 928 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f370  Nat     at 936 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f371  Nat     at 944 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f372  Nat     at 952 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f373  Nat     at 960 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f374  Nat     at 968 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f375  Nat     at 976 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f376  Nat     at 984 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f377  Nat     at 992 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f378  Nat     at 1000 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f379  Nat     at 1008 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f380  Nat     at 1016 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f381  Nat     at 1024 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f382  Nat     at 1032 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f383  Nat     at 1040 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f384  Nat     at 1048 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f385  Nat     at 1056 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f386  Nat     at 1064 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f387  Nat     at 1072 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f388  Nat     at 1080 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f389  Nat     at 1088 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f390  Nat     at 1096 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f391  Nat     at 1104 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f392  Nat     at 1112 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f393  Nat     at 1120 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f394  Nat     at 1128 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f395  Nat     at 1136 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f396  Nat     at 1144 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f397  Nat     at 1152 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f398  Nat     at 1160 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f399  Nat     at 1168 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f400  Nat     at 1176 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f401  Nat     at 1184 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f402  Nat     at 1192 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f403  Nat     at 1200 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f404  Nat     at 1208 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f405  Nat     at 1216 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f406  Nat     at 1224 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f407  Nat     at 1232 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f408  Nat     at 1240 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f409  Nat     at 1248 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f410  Nat     at 1256 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f411  Nat     at 1264 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f412  Nat     at 1272 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f413  Nat     at 1280 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f414  Nat     at 1288 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f415  Nat     at 1296 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f416  Nat     at 1304 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f417  Nat     at 1312 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f418  Nat     at 1320 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f419  Nat     at 1328 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f420  Nat     at 1336 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f421  Nat     at 1344 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f422  Nat     at 1352 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f423  Nat     at 1360 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f424  Nat     at 1368 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f425  Nat     at 1376 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f426  Nat     at 1384 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f427  Nat     at 1392 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f428  Nat     at 1400 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f429  Nat     at 1408 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f430  Nat     at 1416 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f431  Nat     at 1424 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f432  Nat     at 1432 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f433  Nat     at 1440 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f434  Nat     at 1448 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f435  Nat     at 1456 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f436  Nat     at 1464 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f437  Nat     at 1472 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f438  Nat     at 1480 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f439  Nat     at 1488 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f440  Nat     at 1496 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f441  Nat     at 1504 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f442  Nat     at 1512 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f443  Nat     at 1520 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f444  Nat     at 1528 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f445  Nat     at 1536 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f446  Nat     at 1544 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f447  Nat     at 1552 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f448  Nat     at 1560 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f449  Nat     at 1568 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f450  Nat     at 1576 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f451  Nat     at 1584 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f452  Nat     at 1592 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f453  Nat     at 1600 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f454  Nat     at 1608 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f455  Nat     at 1616 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f456  Nat     at 1624 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f457  Nat     at 1632 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f458  Nat     at 1640 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f459  Nat     at 1648 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f460  Nat     at 1656 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f461  Nat     at 1664 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f462  Nat     at 1672 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f463  Nat     at 1680 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f464  Nat     at 1688 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f465  Nat     at 1696 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f466  Nat     at 1704 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f467  Nat     at 1712 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f468  Nat     at 1720 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f469  Nat     at 1728 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f470  Nat     at 1736 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f471  Nat     at 1744 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f472  Nat     at 1752 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f473  Nat     at 1760 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f474  Nat     at 1768 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f475  Nat     at 1776 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f476  Nat     at 1784 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f477  Nat     at 1792 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f478  Nat     at 1800 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f479  Nat     at 1808 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f480  Nat     at 1816 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f481  Nat     at 1824 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f482  Nat     at 1832 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f483  Nat     at 1840 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f484  Nat     at 1848 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f485  Nat     at 1856 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f486  Nat     at 1864 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f487  Nat     at 1872 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f488  Nat     at 1880 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f489  Nat     at 1888 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f490  Nat     at 1896 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f491  Nat     at 1904 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f492  Nat     at 1912 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f493  Nat     at 1920 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f494  Nat     at 1928 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f495  Nat     at 1936 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f496  Nat     at 1944 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f497  Nat     at 1952 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f498  Nat     at 1960 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f499  Nat     at 1968 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f500  Nat     at 1976 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f501  Nat     at 1984 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f502  Nat     at 1992 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f503  Nat     at 2000 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f504  Nat     at 2008 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f505  Nat     at 2016 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f506  Nat     at 2024 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f507  Nat     at 2032 of spill object 1: boxed scalar below 2^63, else pointer to a big integer
+    f508  Nat     at 8 of spill object 2: boxed scalar below 2^63, else pointer to a big integer
+    f509  Nat     at 16 of spill object 2: boxed scalar below 2^63, else pointer to a big integer
+    last  UInt16  at 2048: 2 bytes
+Nat: boxed scalar below 2^63, else pointer to a big integer
+Int: boxed scalar if it fits 32 bits, else pointer to a big integer
+String: pointer to 32 bytes + 1 per byte of capacity
+ByteArray: pointer to 24 bytes + 1 per byte of capacity
+FloatArray: pointer to 24 bytes + 8 per slot of capacity
+Array UInt64: pointer to 24 bytes + 8 per slot of capacity
+  [i]  UInt64  pointer to a box of 16 bytes
+Array UInt8: pointer to 24 bytes + 8 per slot of capacity
+  [i]  UInt8  boxed scalar
+List UInt64: pointer or boxed scalar
+  nil   boxed scalar 0
+  cons  24 bytes, tag 1; with all it points to, at least 2 objects, 40 bytes
+    head  UInt64       at 8: pointer to a box of 16 bytes
+    tail  List UInt64  at 16: pointer or boxed scalar, List UInt64 as above
+Nat → Nat: pointer to 24 bytes + 8 per captured value, a closure
+Thunk Nat: pointer to 24 bytes, a thunk
+  value  Nat  boxed scalar below 2^63, else pointer to a big integer
+Task Nat: pointer to 24 bytes, a task
+  value  Nat  boxed scalar below 2^63, else pointer to a big integer
+Squash UInt64 = UInt64: pointer to a box of 16 bytes

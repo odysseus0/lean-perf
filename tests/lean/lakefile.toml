@@ -1,0 +1,11 @@
+name = "leanPerfTests"
+
+[[lean_lib]]
+name = "Costs"
+
+[[lean_lib]]
+name = "Layouts"
+
+[[lean_exe]]
+name = "layouts"
+root = "Layouts"

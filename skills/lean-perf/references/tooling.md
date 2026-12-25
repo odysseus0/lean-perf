@@ -7,6 +7,7 @@ Lean 4.37.1 and 4.38.0-rc2; run them in the Lake project.
 
 | Stage | What becomes visible | Command |
 |---|---|---|
+| Types | Erased fields, scalars and pointers of a type, bytes per value | `lean-perf layout Foo "Array UInt64"` |
 | Compiler passes (LCNF) | What was inlined, specialised and lifted out | `lake lean Foo.lean -- -Dtrace.Compiler.specialize=true` (or `.saveMono`, `.resetReuse`, `.explicitBoxing`, `.explicitRc`) |
 | IR | Boxes, allocations, `inc` and `dec`, borrowed parameters `@&` | `lean-perf costs Foo f`, or `lake lean Foo.lean -- -Dtrace.compiler.ir.result=true` |
 | C | Calls into the runtime: `lean_alloc_ctor`, `lean_apply_1`, `lean_nat_add` | `cat "$(lake query +Foo:c)"` |

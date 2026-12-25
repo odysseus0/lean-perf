@@ -22,6 +22,55 @@ It gives no score and no advice. The IR doesn't say how often a branch runs or
 how large the data is, so ranking the lines would be a guess, and the reader
 has a profiler and a timer.
 
+## `layout` asks the compiler and checks the runtime
+
+`Layout.lean` defines the Lean command `#layout T`. It calls the functions the
+compiler itself uses to place fields (`getCtorLayout`, `toImpureType`,
+`hasTrivialImpureStructure?`), so a rule that changes in the compiler changes
+here too. The compiler doesn't state the size of an object's header, of a box
+or of an empty array. Those few numbers are copied from `lean.h`, and are the
+part most likely to go stale. The test therefore compares the command with the
+C runtime and not with our reading of the source.
+
+It is checked on Lean 4.37.1, and prints the same on 4.38.0-rc2. The compiler
+functions are not a stable interface. When one is renamed, the command stops
+with an error.
+
+`lean-perf layout` puts the module's import, `Layout.lean` and one `#layout`
+line per type into a temporary file, and has Lake run it. The project gets no new
+dependency. To use `#layout` in an editor, copy `Layout.lean` into the project.
+
+It gives no size where the value decides it: `Array`, `String`, `ByteArray`,
+`FloatArray`, closures, and a `Nat` or `Int` too big for a word. It prints the
+fixed part and what each element adds. It leaves out the memory a task holds
+while it runs, and the allocator's own overhead.
+
+**Why here.** We found nothing that prints this (searched 2026-12-25). Lean
+4.37.1 has no such command or option. It was
+[asked for in 2024](https://leanprover-community.github.io/archive/stream/270676-lean4/topic/Print.20memory.20representation.20for.20a.20structure.20type.3F.html),
+and the answer was the FFI manual.
+[lean-object-model](https://github.com/kim-em/lean-object-model) reads the same
+compiler functions to derive FFI instances. leanprof says what a run did. It
+supports Lean from 4.27, and would need a second version of this for the
+releases before these functions existed in this form. If the command proves
+useful, Lean core is the better home, since it can change the command together
+with the layout.
+
+**Not built: misses per operation.** `layout` gives the pointers an operation
+must follow, so it gives a guess at its cache misses: about one for each object
+it reaches, once the data is much larger than the last cache. To test the guess:
+
+1. Take one operation, such as a lookup in an `Array` of structures, at a data
+   size well past the last-level cache, in random order.
+2. Write the expected misses from `layout` before running it.
+3. Make it an Experiment, with `USize` indices into a `ByteArray` holding the
+   same data as the second variant, and read last-level misses per operation.
+4. Compare. A gap means prefetching, objects that share a cache line, or a
+   pointer the count left out.
+
+Step 3 needs hardware counters, which cloud machines usually hide, so it needs
+bare hardware running Linux.
+
 ## `compare` holds nothing
 
 It takes two commands, runs them in alternation and prints the answer. Slow
