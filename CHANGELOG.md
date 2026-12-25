@@ -18,6 +18,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A Witness can name a Lean `module` and `functions` in place of a command.
 - `lean-perf check --strict` also fails when a Claim or Witness is MISSING.
 - A [case study](docs/lean-model-checker.md) with measured results.
+- [What must hold](docs/DESIGN.md#what-must-hold) of a comparison, a Run, a
+  Claim and a Witness, and `tests/test_spec.py`, which checks it.
 
 ### Changed
 
@@ -32,6 +34,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `lean-perf run --unisolated` records the machine's load and measures anyway.
   It used to wait up to 10 minutes a round for an idle machine, which a laptop
   or a coding agent's own VM may never be.
+
+### Fixed
+
+- A Witness could pass on words in its own header, such as the name of the
+  function or the claim. Only the compiler output counts now.
+- A misspelt FileCheck directive was skipped. It is now an error.
+- A Claim could be judged by a Run of another Experiment whose name starts
+  the same, as `update` and `update-late` do.
+- One entry of an event set could name several events and pass the limit of
+  four. An event name with a comma is now refused.
 
 ### Removed
 

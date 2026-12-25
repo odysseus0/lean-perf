@@ -1,13 +1,11 @@
 from pathlib import Path
 
-import pydantic
-import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from lean_perf.claims import check, counts
+from lean_perf.claims import counts
 from lean_perf.execute import Outcome
-from lean_perf.models import Claim, Experiments, IdleCheck, Machine
+from lean_perf.models import Experiments, IdleCheck, Machine
 from lean_perf.runner import run
 from lean_perf.summary import frame
 
@@ -63,42 +61,13 @@ def result(executor: Fake | None = None):
     return run("t", EXPERIMENTS, binaries, MACHINE, executor or Fake(), seed=3, idle=UNCHECKED)
 
 
-def test_run_records_every_round_and_its_order():
-    r = result()
-    assert len(r.samples) == 8
-    assert [x.label for x in r.samples] == [label for order in r.orders for label in order]
-
-
 def test_counters_are_per_unit_of_work():
     df = frame(result(), EXPERIMENTS)
     assert set(df.filter(df["label"] == "slow")["instructions"].to_list()) == {1000.0}
     assert set(df["ipc"].to_list()) == {2.0}
 
 
-def test_ratio_claim_passes_inside_its_band_and_fails_outside():
-    df = frame(result(), EXPERIMENTS)
-    claim = {
-        "text": "",
-        "kind": "ratio",
-        "change": "x",
-        "experiment": "t",
-        "of": "slow",
-        "to": "fast",
-    }
-    inside = Claim.model_validate(claim | {"band": {"low": 2, "high": 3}})
-    outside = Claim.model_validate(claim | {"band": {"low": 3, "high": 4}})
-    assert check(inside, df).status == "PASS"
-    assert check(outside, df).status == "FAIL"
-
-
 @given(st.integers(1, 10**6), st.integers(1, 10**6))
 def test_counts_pass_only_when_every_variant_did_the_same_work(a: int, b: int):
     df = frame(result(Fake({"fast": a, "slow": b})), EXPERIMENTS)
     assert (counts(df, ["items"]).status == "PASS") == (a == b)
-
-
-def test_more_than_four_events_is_refused():
-    raw = EXPERIMENTS.model_dump()
-    raw["events"]["std"] |= {"a": "a:u", "b": "b:u", "c": "c:u"}
-    with pytest.raises(pydantic.ValidationError, match="multiplex"):
-        Experiments.model_validate(raw)

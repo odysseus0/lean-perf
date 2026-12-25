@@ -2,7 +2,6 @@ import numpy as np
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from lean_perf.plan import orders
 from lean_perf.stats import median, ratio
 
 times = st.lists(st.floats(1, 1e6, allow_nan=False), min_size=2, max_size=12)
@@ -31,20 +30,3 @@ def test_ratio_interval_brackets_the_point(a: list[float], b: list[float]):
     assert e.low <= e.median * (1 + 1e-9)
     assert e.median <= e.high * (1 + 1e-9)
     assert e.min <= e.median <= e.max
-
-
-@given(
-    st.lists(st.text(min_size=1), min_size=1, max_size=8, unique=True),
-    st.integers(1, 20),
-    st.integers(0, 2**32),
-)
-def test_every_round_runs_every_variant_once(labels: list[str], rounds: int, seed: int):
-    plan = orders(labels, rounds, seed)
-    assert len(plan) == rounds
-    assert all(sorted(r) == sorted(labels) for r in plan)
-    assert plan == orders(labels, rounds, seed)
-
-
-def test_orders_vary_between_rounds():
-    plan = orders([str(i) for i in range(6)], 10, 1)
-    assert len({tuple(r) for r in plan}) > 1

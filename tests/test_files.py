@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from lean_perf.build import digest
 from lean_perf.models import Claims, Experiments, Witnesses
 from lean_perf.witnesses import check
 
@@ -34,5 +35,8 @@ def test_every_source_exists():
 
 @pytest.mark.parametrize("wid", sorted(WITNESSES))
 def test_committed_witness_passes_its_directives(wid: str):
-    v = check(ROOT / "results" / "witnesses" / f"{wid}.txt", WITNESSES[wid])
+    path = ROOT / "results" / "witnesses" / f"{wid}.txt"
+    v = check(path, WITNESSES[wid])
     assert v.status == "PASS", v.detail
+    for s in WITNESSES[wid].sources:
+        assert f"source: {s} sha256 {digest(ROOT / s)}" in path.read_text(), f"{s} changed since"

@@ -13,8 +13,11 @@ Lines = list[tuple[str, str]]
 
 
 def latest(results: Path, name: str) -> Run | None:
-    files = sorted(results.glob(f"{name}-*.json"))
-    return Run.model_validate_json(files[-1].read_text()) if files else None
+    for path in sorted(results.glob(f"{name}-*.json"), reverse=True):
+        run = Run.model_validate_json(path.read_text())
+        if run.experiment == name:
+            return run
+    return None
 
 
 def _experiment(name: str, run: Run, df: pl.DataFrame, counts: list[str]) -> Lines:

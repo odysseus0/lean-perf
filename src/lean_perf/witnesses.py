@@ -4,9 +4,10 @@ A Witness is an excerpt of what a pinned toolchain emits for a source file
 (Lean's IR, C, assembly), written to results/witnesses/<id>.txt with
 a header naming the toolchain, the sources' SHA-256 and the command. `check`
 runs the Witness's FileCheck directives (LLVM's language: CHECK,
-CHECK-NEXT, CHECK-NOT, CHECK-LABEL) against it with the `filecheck` Python
-port, so a toolchain change that breaks a mechanism fails like a number out
-of its band, and committed Witnesses check without Lean or LLVM.
+CHECK-NEXT, CHECK-NOT, CHECK-LABEL) against the excerpt, not the header,
+with the `filecheck` Python port, so a toolchain change that breaks a
+mechanism fails like a number out of its band, and committed Witnesses check
+without Lean or LLVM.
 """
 
 from __future__ import annotations
@@ -77,6 +78,12 @@ def generate(root: Path, wid: str, w: Witness) -> str:
     return "\n".join(header) + body + "\n"
 
 
+def recorded(text: str) -> str:
+    """The compiler output in a Witness file: what follows its header."""
+    _, _, rest = text.partition("\nselected: ")
+    return rest.partition("\n")[2].rstrip("\n") + "\n"
+
+
 @dataclass(frozen=True)
 class Verdict:
     status: str
@@ -91,7 +98,7 @@ def check(witness: Path, w: Witness) -> Verdict:
         directives.write_text(w.check)
         p = subprocess.run(
             [sys.executable, "-m", "filecheck", str(directives)],
-            input=witness.read_text(),
+            input=recorded(witness.read_text()),
             capture_output=True,
             text=True,
             check=False,

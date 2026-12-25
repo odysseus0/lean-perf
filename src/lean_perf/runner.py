@@ -8,7 +8,6 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from lean_perf.execute import Executor
-from lean_perf.idle import wait_idle
 from lean_perf.models import Experiments, IdleCheck, Machine, Run, Sample
 from lean_perf.plan import orders
 
@@ -28,18 +27,17 @@ def run(
     *,
     seed: int,
     rounds: int | None = None,
-    idle: Callable[[], IdleCheck] | None = None,
+    idle: Callable[[], IdleCheck],
 ) -> Run:
-    """Run the plan; before each round, `idle` waits for an idle machine (default wait_idle)."""
+    """Run the plan; before each round, `idle` waits for an idle machine."""
     experiment = experiments.experiments[name]
-    gate = idle or (lambda: wait_idle(600))
     by_label = {v.label: v for v in experiment.variants}
     plan = orders(list(by_label), rounds or experiment.rounds, seed)
     started = datetime.now(UTC).isoformat(timespec="seconds")
     samples: list[Sample] = []
     checks: list[IdleCheck] = []
     for i, order in enumerate(plan, start=1):
-        checks.append(gate())
+        checks.append(idle())
         for label in order:
             v = by_label[label]
             args = v.args if v.args is not None else experiment.args

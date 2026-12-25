@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tomllib
 from pathlib import Path
 from typing import Literal
@@ -9,6 +10,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 MAX_EVENTS = 4
+DIRECTIVE = re.compile(r"CHECK(-(NEXT|SAME|NOT|DAG|LABEL|EMPTY|COUNT-\d+))?(\{LITERAL\})?:")
 
 
 class Frozen(BaseModel):
@@ -70,7 +72,7 @@ class Experiments(Frozen):
     """experiments.toml.
 
     `events` names sets of perf events, each a map from the metric's name to
-    the perf event; "none" is the empty set. `toolchains` maps a tool's name
+    the perf event, one each; "none" is the empty set. `toolchains` maps a tool's name
     to the argv whose first output line records its version. `factors`
     describes each program as a vector of design choices, in full or as
     `base` (another program) plus the choices that differ from it; a
@@ -92,6 +94,12 @@ class Experiments(Frozen):
                     f"event set {name} has {len(chosen)} events; more than {MAX_EVENTS} "
                     "makes perf multiplex the hardware counters"
                 )
+            for metric, event in chosen.items():
+                if "," in event:
+                    raise ValueError(
+                        f"event set {name}: {metric} = {event!r} is more than one event to perf "
+                        "or its output; name one without commas, such as `r5f:u`"
+                    )
         sets = {*self.events, "none"}
         for name, e in self.experiments.items():
             for v in e.variants:
@@ -259,7 +267,8 @@ class Witness(Frozen):
     the argv `command`, run from the root, prints. The excerpt is the IR of
     each of `functions`, or, for each `select` regex, the lines from its first
     match to the next line matching `end`, or everything. `sources` are hashed
-    into the witness's header. `check` holds the directives.
+    into the witness's header. `check` holds the directives, one a line:
+    FileCheck skips a line it can't read, so a misspelt one is refused here.
     """
 
     claim: str
@@ -281,8 +290,12 @@ class Witness(Frozen):
             raise ValueError("`functions` picks from a module's IR; use `select` elsewhere")
         if self.functions and self.select:
             raise ValueError("a witness has `functions` or `select`, not both")
-        if "CHECK" not in self.check:
+        directives = [line.strip() for line in self.check.splitlines() if line.strip()]
+        if not directives:
             raise ValueError("a witness carries FileCheck directives")
+        for line in directives:
+            if not DIRECTIVE.match(line):
+                raise ValueError(f"not a FileCheck directive: {line}")
         return self
 
 

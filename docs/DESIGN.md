@@ -1,5 +1,53 @@
 # Design
 
+## What must hold
+
+The contract of `compare`, `run` and `check`. A change to the code must keep
+these, and a change to one of these starts here.
+[`tests/test_spec.py`](../tests/test_spec.py) checks each, in a section of the
+same number.
+
+1. **Counters.** `perf` opens the events an Experiment names and no others,
+   at most four. How many a machine can count at once isn't known before the
+   run: a cloud guest may have fewer, or none. So `check` warns when `perf`
+   reports that a counter ran for less than the whole run, and an event it
+   could not count is missing, never zero.
+2. **Order.** Each round runs every variant once, in an order drawn afresh:
+   every order is as likely as any other, whatever the last one was. The same
+   seed gives the same orders, and the Run records them.
+3. **Idle.** A round starts only right after a one-second sample that found
+   less than 0.1 cores busy and no other process above 0.02 cores. If none does
+   in time, `run` stops. With `--unisolated` it records the load and measures
+   anyway.
+4. **Claims.** A Claim passes when its value is inside its band, ends
+   included, and fails otherwise. The value is the one its kind defines
+   (`Claim` in `models.py`), from the newest Run of its own Experiment. The
+   interval is printed and does not decide. A Claim with no Run is MISSING,
+   which fails under `--strict`. So is a Witness with no output.
+5. **Witnesses.** A Witness passes when the compiler output in its file matches
+   its directives, and fails otherwise. The header above the output counts for
+   nothing, and a line FileCheck would skip as unreadable is refused.
+6. **Statistics.** The interval of a median is the 95% percentile bootstrap,
+   and a time is per unit of work.
+
+One FAIL makes `check` exit 1.
+
+**What these leave open.**
+
+- The idle check is for a round and not for each run in it. A sample takes a
+  second, which would often be longer than the run. Load that starts in the
+  middle of a round falls on variants in random order, and BenchExec records
+  each run's CPU pressure.
+- `check` reads the recorded Run and Witness. It doesn't compare the source
+  hashes in them with the files, so it can't see that a source has changed
+  since. `tests/test_files.py` compares them for the example's Witness.
+- No test here reads a hardware counter, so the counts themselves are taken on
+  trust from `perf`. To check a machine, run a program with a known answer on
+  it: a pointer chase has one miss in flight, and independent loads have many.
+
+To check the suite itself, break the code on purpose for one property and see
+its test fail.
+
 ## `costs` reads the compiler's IR
 
 The IR is the last stage that keeps Lean's own names while boxing, allocation
