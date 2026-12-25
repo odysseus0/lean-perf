@@ -185,6 +185,14 @@ def test_compare_shuffles_each_round(tmp_path: Path) -> None:
 # 3. Idle: a round starts only right after a sample that found the machine idle.
 
 
+@pytest.fixture(scope="module")
+def proc(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """Enable mocked load samples even on hosts without /proc/stat."""
+    root = tmp_path_factory.mktemp("proc")
+    (root / "stat").touch()
+    return root
+
+
 @settings(deadline=None)
 @given(
     st.lists(
@@ -196,6 +204,7 @@ def test_compare_shuffles_each_round(tmp_path: Path) -> None:
     )
 )
 def test_no_round_starts_until_a_sample_finds_the_machine_idle(
+    proc: Path,
     load: list[tuple[float, list[str]]],
 ) -> None:
     trace: list[tuple] = []
@@ -212,6 +221,7 @@ def test_no_round_starts_until_a_sample_finds_the_machine_idle(
 
     stopped = False
     with pytest.MonkeyPatch.context() as m:
+        m.setattr(idle, "PROC", proc)
         m.setattr(idle, "sample", sample)
         m.setattr(idle, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep))
         try:
@@ -275,12 +285,13 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def test_the_command_refuses_a_busy_machine_unless_told_to_measure_anyway(
-    project: Path, monkeypatch: pytest.MonkeyPatch
+    project: Path, proc: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     raw = spec(timer="")
     save(project, raw)
     executor = Recorder()
     monkeypatch.setattr(execute, "Isolated", lambda: executor)
+    monkeypatch.setattr(idle, "PROC", proc)
     monkeypatch.setattr(idle, "sample", lambda _: IdleCheck(time="t", busy=1.0))
     command = ["--root", str(project), "--machine", "m", "run", "e", "--rounds", "1"]
     with pytest.raises(SystemExit, match="not idle"):
