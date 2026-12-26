@@ -13,22 +13,33 @@ same number.
    reports that a counter ran for less than the whole run, and an event it
    could not count is missing, never zero.
 2. **Order.** Each round runs every variant once, in an order drawn afresh:
-   every order is as likely as any other, whatever the last one was. The same
-   seed gives the same orders, and the Run records them.
+   every order is as likely as any other, whatever the last one was. Running
+   the command again draws new orders. A Run records its seed, and that seed
+   gives the same orders again.
 3. **Idle.** A round starts only right after a one-second sample that found
    less than 0.1 cores busy and no other process above 0.02 cores. If none does
    in time, `run` stops. With `--unisolated` it records the load and measures
    anyway.
 4. **Claims.** A Claim passes when its value is inside its band, ends
    included, and fails otherwise. The value is the one its kind defines
-   (`Claim` in `models.py`), from the newest Run of its own Experiment. The
-   interval is printed and does not decide. A Claim with no Run is MISSING,
+   (`Claim` in `models.py`), from the newest Run of its own Experiment. Every
+   kind prints its interval, which does not decide; `order` also names the
+   steps whose interval contains no change. A Claim with no Run is MISSING,
    which fails under `--strict`. So is a Witness with no output.
 5. **Witnesses.** A Witness passes when the compiler output in its file matches
    its directives, and fails otherwise. The header above the output counts for
    nothing, and a line FileCheck would skip as unreadable is refused.
 6. **Statistics.** The interval of a median is the 95% percentile bootstrap,
-   and a time is per unit of work.
+   and a time is per unit of work. For two versions that take the same time,
+   the interval of their ratio leaves out 1 in at most 5% of comparisons, as
+   long as one run's noise says nothing about the next one's.
+7. **Same work.** `compare` fails when the two outputs, or the named counts,
+   differ. When both commands print nothing it says that nothing was checked.
+8. **Cores.** A Run's threads get different physical cores while there are
+   enough, since two hardware threads of one core share its caches.
+9. **Memory and CPU time.** Both are measured for the command alone, not for
+   the tool that starts it. Peak memory too small to see is shown as *at
+   most*, and is missing from a Run.
 
 One FAIL makes `check` exit 1.
 
@@ -119,6 +130,16 @@ it reaches, once the data is much larger than the last cache. To test the guess:
 Step 3 needs hardware counters, which cloud machines usually hide, so it needs
 bare hardware running Linux.
 
+## `compare` changes the environment's size on every run
+
+Where a program's stack starts depends on the size of its environment and on
+the path it was started by, and that alone
+[can change its speed](https://doi.org/10.1145/1508244.1508275). An old and a
+new binary have different paths, so the effect would be the same in every round
+and look like the change. A variable of random length turns it into noise the
+interval covers, as hyperfine does. `run` keeps the environment fixed and has
+`pad` to test for the effect.
+
 ## `compare` holds nothing
 
 It takes two commands, runs them in alternation and prints the answer. Slow
@@ -138,3 +159,8 @@ script has changed, and fails for a reader who has a release without history.
 `run` uses BenchExec, `perf` and an idle check where Linux allows it.
 `--unisolated` records the load and measures anyway, because a laptop or an
 agent's cloud machine may never be idle, and `check` prints a warning for it.
+
+A Run records the frequency boost, the governor, whether hardware threads are on
+and the memory of the machine, and `check` warns when boost was on. The tool
+changes none of them, since that needs root and outlives the run.
+[`rebench-denoise`](https://rebench.readthedocs.io/en/latest/denoise/) does it.

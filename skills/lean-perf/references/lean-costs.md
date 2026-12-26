@@ -26,7 +26,10 @@ values, and a wide scalar such as `UInt64` or `Float` gets
   cache misses that grow with the data.
 - **Gets around it:** scalars and one-field structures, which stay unboxed;
   several small fields packed into one word; `ByteArray` or `FloatArray` for
-  bulk data; one array per field.
+  bulk data, read a word at a time where the release has it
+  (`ByteArray.ugetUInt64LE`, not in 4.37); one array per field.
+- **Misses that are left:** compute a batch of addresses first and read them in
+  one short pass, so the misses overlap instead of waiting for each other.
 
 ## Whether an update copies is invisible
 
@@ -43,7 +46,9 @@ the old record, or reads from it.
 
 - **Touches:** any loop that updates an array, table or string, above all one
   stored inside another structure.
-- **See it:** `copies` in `lean-perf costs`; `dbgTraceIfShared`; an `inc` on the object before the write in
+- **See it:** `copies` in `lean-perf costs`; `dbgTraceIfShared`;
+  `Array.markLinear` or `ByteArray.markLinear`, which turn a later copy into a
+  panic when `LEAN_ABORT_ON_NONLINEAR` is set; an `inc` on the object before the write in
   the compiler's IR; [`leanprof`](https://github.com/lambdaclass/leanprof),
   which counts copies; time that grows faster than the work.
 - **Gets around it:** let go of the outer value before the update, by taking

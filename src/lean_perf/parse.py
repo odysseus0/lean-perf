@@ -5,11 +5,16 @@ from __future__ import annotations
 import re
 
 PAIR = re.compile(r"([A-Za-z0-9_][A-Za-z0-9_:]*)=(\S+)")
+MEASUREMENT = re.compile(r"^measurement: (\S+) (\S+)(?: \S+)?$", re.MULTILINE)
 
 
 def pairs(text: str) -> dict[str, str]:
-    """Every `key=value` token of a program's output; a later key wins."""
-    return dict(PAIR.findall(text))
+    """Every `key=value` token of a program's output; a later key wins.
+
+    A line `measurement: <name> <value>[ <unit>]`, which Lean core's own
+    benchmarks print, counts as `<name>=<value>`.
+    """
+    return dict(MEASUREMENT.findall(text)) | dict(PAIR.findall(text))
 
 
 def perf_csv(text: str) -> dict[str, float]:

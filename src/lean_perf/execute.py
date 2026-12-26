@@ -14,7 +14,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -22,6 +21,7 @@ from typing import Any, Protocol
 from lean_perf.parse import pairs, perf_csv
 
 KEPT = ("PATH", "HOME", "LANG")
+SPAWN = Path(__file__).with_name("spawn.py")
 
 
 @dataclass(frozen=True)
@@ -30,6 +30,63 @@ class Outcome:
     output: dict[str, str]
     counters: dict[str, float]
     executor: dict[str, float | str]
+
+
+@dataclass(frozen=True)
+class Measured:
+    """One command as its own process: times in seconds, peak memory in bytes.
+
+    When `hidden`, the command used at most `memory`: less than what started it.
+    """
+
+    exitcode: int
+    walltime: float
+    cputime: float
+    memory: float
+    hidden: bool
+    stdout: str
+    stderr: str
+
+
+def measure(
+    argv: list[str], *, cwd: Path | None = None, env: dict[str, str], timeout: float = 0
+) -> Measured:
+    """Run one command through spawn.py; `timeout` is in seconds, and 0 means none.
+
+    Raises TimeoutError, or OSError when the command cannot be started.
+    """
+    read, write = os.pipe()
+    with open(read) as report:
+        try:
+            p = subprocess.run(
+                [sys.executable, "-I", "-S", str(SPAWN), str(write), str(timeout), *argv],
+                cwd=cwd,
+                env=env,
+                pass_fds=(write,),
+                capture_output=True,
+                text=True,
+                errors="replace",
+                check=False,
+            )
+        finally:
+            os.close(write)
+        text = report.read()
+    if not text:
+        raise RuntimeError(f"spawn.py reported nothing: {p.stderr}")
+    r = json.loads(text)
+    if "error" in r:
+        raise OSError(r["error"])
+    if r["late"]:
+        raise TimeoutError
+    return Measured(
+        exitcode=r["exitcode"],
+        walltime=r["walltime"],
+        cputime=r["cputime"],
+        memory=r["memory"],
+        hidden=r["memory"] <= r["floor"],
+        stdout=p.stdout,
+        stderr=p.stderr,
+    )
 
 
 class Executor(Protocol):
@@ -134,8 +191,9 @@ def runexec_once(
 class Unisolated:
     """No isolation and no counters: for a machine without delegated cgroups or perf.
 
-    Records wall time only; each results file says `isolated: false`, and the
-    README names this as a threat to validity.
+    Each results file says `isolated: false`, and `check` warns about it.
+    Memory is the largest process's peak resident set, where BenchExec gives
+    the peak of the run's whole cgroup. It is missing when too small to see.
     """
 
     isolated = False
@@ -143,13 +201,8 @@ class Unisolated:
     def __call__(
         self, argv: list[str], *, cores: list[int], env: dict[str, str], events: list[str]
     ) -> Outcome:
-        t0 = time.perf_counter()
-        p = subprocess.run(
-            argv,
-            env={**{k: os.environ[k] for k in KEPT if k in os.environ}, **env},
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        wall = time.perf_counter() - t0
-        return Outcome(p.returncode, pairs(p.stdout + p.stderr), {}, {"walltime": wall})
+        m = measure(argv, env={**{k: os.environ[k] for k in KEPT if k in os.environ}, **env})
+        used: dict[str, float | str] = {"walltime": m.walltime, "cputime": m.cputime}
+        if not m.hidden:
+            used["memory"] = m.memory
+        return Outcome(m.exitcode, pairs(m.stdout + m.stderr), {}, used)

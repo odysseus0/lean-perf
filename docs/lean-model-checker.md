@@ -48,7 +48,8 @@ column names entries in the repository's `claims.toml` and `receipts.toml`.
 | `Nat` bounds check, not a proof | not timed | not timed | `bounds_check_nat` |
 | Four threads reading one table, owned, not borrowed (ns a read) | 89 | 3.0 | `owned_read_threads`, `owned_counts` |
 
-The rows come from separate experiments, so their gains do not multiply.
+The rows come from separate experiments, so their gains do not multiply. The
+first is not settled: its ratio is 1.15 with a 95% interval of 0.996 to 1.29.
 
 ## Why the counters matter
 

@@ -16,14 +16,16 @@ def number(text: str | None) -> float | None:
 
 
 def metrics(sample: Sample, experiments: Experiments, experiment: str) -> dict[str, float | None]:
-    """ns and every counter per unit of work, the counts, and the sample's CPU pressure."""
+    """ns, CPU ns and every counter per unit of work, the counts, peak memory and CPU pressure."""
     e = experiments.experiments[experiment]
     variant = next(v for v in e.variants if v.label == sample.label)
     units = number(sample.output.get(e.unit))
     ns = number(sample.output.get(e.timer)) if e.timer else None
     if ns is None and units and "walltime" in sample.executor:
         ns = float(sample.executor["walltime"]) * 1e9 / units
-    row: dict[str, float | None] = {"ns": ns}
+    row: dict[str, float | None] = {"ns": ns, "cpu": None}
+    if units and "cputime" in sample.executor:
+        row["cpu"] = float(sample.executor["cputime"]) * 1e9 / units
     chosen = experiments.event_set(variant.events or e.events)
     for name, event in chosen.items():
         v = sample.counters.get(event)
@@ -36,8 +38,9 @@ def metrics(sample: Sample, experiments: Experiments, experiment: str) -> dict[s
     )
     for key in e.counts:
         row[key] = number(sample.output.get(key))
-    pressure = sample.executor.get("pressure-cpu-some")
-    row["pressure"] = None if pressure is None else float(pressure)
+    for key, field in (("memory", "memory"), ("pressure", "pressure-cpu-some")):
+        v = sample.executor.get(field)
+        row[key] = None if v is None else float(v)
     return row
 
 

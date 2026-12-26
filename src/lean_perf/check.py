@@ -24,6 +24,10 @@ def _experiment(name: str, run: Run, df: pl.DataFrame, counts: list[str]) -> Lin
     out: Lines = []
     if not run.isolated:
         out.append(("WARN", f"{name}: run with --unisolated, no isolation and no counters"))
+    if run.machine.settings.get("boost") == "on":
+        out.append(
+            ("WARN", f"{name}: the CPU could raise its clock (boost on), so times may drift")
+        )
     if bad := df.filter(df["exitcode"] != 0).height:
         out.append(("FAIL", f"{name}: {bad} runs exited non-zero"))
     if m := int(df["multiplexed"].sum()):

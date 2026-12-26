@@ -78,7 +78,8 @@ lean-perf compare "$old" "$new" --counts distinct,sum
 
 ```
 same work: distinct=7929, sum=100000 in every run
-wall: 171.9 ms -> 6.071 ms, new/old 0.0353 (95% CI 0.0319 to 0.0392, 10 rounds): faster
+CPU time 155 ms -> 4.643 ms, peak memory at most 13.5 MB -> at most 13.5 MB (medians)
+wall: 354.1 ms -> 15.72 ms, new/old 0.0444 (95% CI 0.0333 to 0.0706, 10 rounds): faster
 ```
 
 `layout` shows how a type is stored, and how many pointers lead to its data:
@@ -132,6 +133,25 @@ found about Lean, and leaves the search to it.
 `costs` says where a cost is, not how much time it takes: most of what it lists
 won't matter in your program. To see where the time goes, use a profiler such
 as `perf` or [leanprof](https://github.com/lambdaclass/leanprof).
+
+## Why not ReBench or hyperfine?
+
+If one of them already answers your question, keep it. Read on 2026-12-26:
+
+| Tool | Better at | What `compare` adds for one change |
+|---|---|---|
+| [hyperfine](https://github.com/sharkdp/hyperfine) 2.0 | A quick look at any command, with hardware counters and exports | It runs all of the first command, then all of the second, so drift lands on one of them. It gives the change with no interval, and doesn't compare what the two print |
+| [ReBench](https://github.com/smarr/ReBench) | A suite of many programs, resumed after a stop, on a machine it quiets for you | It can mix the order (`-s random`), but [leaves the statistics to you](https://github.com/smarr/ReBench#non-goals) |
+| [criterion](https://criterion-rs.github.io/book/analysis.html) | One Rust function, down to nanoseconds | It compares with a run saved earlier, so drift since then counts as change |
+| [Lean's own suite](https://github.com/leanprover/lean4/blob/master/tests/README.md) | Changes to Lean itself, tracked per commit | It averages repeats of one version. `compare --metric` reads the `measurement:` lines its benchmarks print |
+
+None of these ideas is new here. `compare` puts three together: random
+alternation, a check that both versions did the same work, and an interval on
+the ratio. `run` is a layer over [BenchExec](https://github.com/sosy-lab/benchexec),
+which does the isolation.
+
+What none of them has is the part about Lean: `costs`, `layout`, and a check
+that the compiler still emits what you said it does.
 
 ## What's in the box
 

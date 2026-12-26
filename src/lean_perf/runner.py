@@ -11,11 +11,33 @@ from lean_perf.execute import Executor
 from lean_perf.models import Experiments, IdleCheck, Machine, Run, Sample
 from lean_perf.plan import orders
 
+SIBLINGS = "/sys/devices/system/cpu/cpu{}/topology/thread_siblings_list"
+
+
+def siblings(cpu: int) -> str:
+    """The CPUs that share a physical core with this one, as the kernel lists them."""
+    try:
+        return Path(SIBLINGS.format(cpu)).read_text().strip()
+    except OSError:
+        return str(cpu)
+
 
 def cores_for(k: int) -> list[int]:
-    """The last k CPUs: CPU 0 takes most interrupts on a cloud guest."""
-    n = os.cpu_count() or k
-    return list(range(max(n - k, 0), n))
+    """k CPUs, on k different physical cores as long as there are that many.
+
+    Two hardware threads of one core share its caches and execution units, so
+    a run on both is not a run on two cores. CPUs are taken from the last,
+    since CPU 0 takes most interrupts on a cloud guest.
+    """
+    usable = sorted(
+        os.sched_getaffinity(0) if hasattr(os, "sched_getaffinity") else range(os.cpu_count() or k),
+        reverse=True,
+    )
+    first: dict[str, int] = {}
+    for cpu in usable:
+        first.setdefault(siblings(cpu), cpu)
+    chosen = list(first.values())
+    return sorted([*chosen, *(c for c in usable if c not in chosen)][:k])
 
 
 def run(

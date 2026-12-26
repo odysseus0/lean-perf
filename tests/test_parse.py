@@ -29,3 +29,8 @@ def test_perf_csv_leaves_out_uncounted_events():
 def test_pairs_reads_back_a_key_value_line(kv: dict[str, int]):
     line = " ".join(f"{k}={v}" for k, v in kv.items())
     assert pairs(line) == {k: str(v) for k, v in kv.items()}
+
+
+def test_pairs_reads_the_lines_lean_core_benchmarks_print():
+    text = "sum=3\nmeasurement: insertHit 41.5 s\nmeasurement: iterations 42\nmeasurement: a b c d"
+    assert pairs(text) == {"sum": "3", "insertHit": "41.5", "iterations": "42"}

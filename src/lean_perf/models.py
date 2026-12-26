@@ -131,7 +131,7 @@ class Experiments(Frozen):
     def metrics(self, experiment: str) -> set[str]:
         """Every metric a claim on this experiment may name."""
         e = self.experiments[experiment]
-        names = {"ns", "pressure", *e.counts}
+        names = {"ns", "cpu", "memory", "pressure", *e.counts}
         for v in e.variants:
             names |= set(self.event_set(v.events or e.events))
         if {"instructions", "cycles"} <= names:
@@ -212,12 +212,15 @@ class Claims(Frozen):
 
 
 class Machine(Frozen):
+    """`settings` are the frequency boost, the governor, hardware threads and memory (build.py)."""
+
     name: str
     cpu: str
     cores: int
     kernel: str
     toolchains: dict[str, str]
     sources: dict[str, str] = {}
+    settings: dict[str, str] = {}
 
 
 class IdleCheck(Frozen):

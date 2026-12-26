@@ -9,6 +9,7 @@ import os
 import shlex
 import statistics
 import subprocess
+import sys
 from collections import Counter
 from fractions import Fraction
 from itertools import groupby, pairwise
@@ -22,7 +23,7 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from lean_perf import claims, execute, idle, witnesses
+from lean_perf import claims, execute, idle, runner, witnesses
 from lean_perf.__main__ import main
 from lean_perf.compare import compare
 from lean_perf.execute import Outcome, Unisolated, perf_argv, runexec_once
@@ -180,6 +181,45 @@ def test_compare_shuffles_each_round(tmp_path: Path) -> None:
     ran = (tmp_path / "log").read_text().split()
     assert ran[:2] == ["old", "new"]
     assert set(zip(ran[2::2], ran[3::2], strict=True)) == {("old", "new"), ("new", "old")}
+
+
+def test_a_command_run_twice_draws_new_orders_unless_given_a_seed(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    save(project, spec(LABELS, rounds=12, timer=""))
+    monkeypatch.setattr(execute, "Unisolated", Recorder)
+    monkeypatch.setattr(idle, "observe", lambda: QUIET)
+    command = ["--root", str(project), "--machine", "m", "run", "e", "--unisolated"]
+
+    def recorded(*options: str) -> Run:
+        assert main([*command, *options]) == 0
+        (saved,) = (project / "results" / "m").glob("e-*.json")
+        r = Run.model_validate_json(saved.read_text())
+        saved.unlink()
+        return r
+
+    one, two = recorded(), recorded()
+    assert one.orders != two.orders
+    assert recorded("--seed", str(one.seed)).orders == one.orders
+
+
+@given(st.integers(1, 6), st.integers(1, 2), st.booleans(), st.data())
+def test_a_run_gets_different_physical_cores_while_there_are_any(
+    cores: int, threads: int, adjacent: bool, data: st.DataObject
+) -> None:
+    def core(cpu: int) -> int:
+        return cpu // threads if adjacent else cpu % cores
+
+    cpus = range(cores * threads)
+    k = data.draw(st.integers(1, len(cpus)))
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(runner.os, "sched_getaffinity", lambda _: set(cpus), raising=False)
+        m.setattr(runner, "siblings", lambda c: str([x for x in cpus if core(x) == core(c)]))
+        chosen = runner.cores_for(k)
+    assert len(set(chosen)) == k
+    assert set(chosen) <= set(cpus)
+    assert len({core(c) for c in chosen}) == min(k, cores)
+    assert 0 not in chosen or k > cores - (threads == 1)
 
 
 # 3. Idle: a round starts only right after a sample that found the machine idle.
@@ -443,6 +483,21 @@ def test_an_unmeasured_claim_fails_only_a_strict_check(project: Path) -> None:
     assert verdict(project, "--strict") == 1
 
 
+@pytest.mark.parametrize("kind", BY_KIND)
+def test_every_claim_prints_the_interval_it_was_not_judged_by(kind: str) -> None:
+    c = Claim.model_validate(
+        {"text": "", "kind": kind, "experiment": "e", "band": {"low": 0, "high": 99}}
+        | BY_KIND[kind]
+    )
+    rows = {"a": [1, 2, 3, 4, 5], "b": [2, 3, 4, 5, 6], "c": [20, 21, 22, 23, 24]}
+    df = pl.DataFrame([{"label": x, "ns": float(v)} for x, vs in rows.items() for v in vs])
+    v = claims.check(c, df)
+    assert v.status == "PASS"
+    assert v.detail.count("95% CI") == (3 if "series" in BY_KIND[kind] else 1)
+    if kind == "order":
+        assert v.detail.endswith("within noise: a to b")
+
+
 # 5. Witnesses: a Witness fails exactly when the recorded compiler output, and
 #    not the header above it, stops matching its directives.
 
@@ -529,3 +584,32 @@ def test_the_interval_of_a_median_is_the_exact_bootstrap_one(
     assert (e.low, e.high) == (low, high)
     r = ratio([float(x) for x in xs], [4.0, 4.0])
     assert np.allclose([r.low, r.high], [low / 4, high / 4])
+
+
+def test_cpu_time_and_peak_memory_are_measured_and_can_be_claimed(project: Path) -> None:
+    """A process that fills 60 MB, however large the process that started it is."""
+    program = project / "p"
+    code = "x = bytearray(60_000_000)\nfor i in range(3_000_000): pass\nprint('items=10')"
+    program.write_text(f"#!{sys.executable} -IS\n{code}\n")
+    ballast = np.ones(40_000_000)
+    raw = spec(["a"], timer="", rounds=1)
+    e = Experiments.model_validate(raw)
+    r = run("e", e, {"p": program}, MACHINE, Unisolated(), seed=0, idle=lambda: QUIET)
+    assert ballast.nbytes == 320e6
+    save(project, raw, r)
+    claim(project, "memory", {"low": 60e6, "high": 120e6})
+    assert verdict(project) == 0
+    claim(project, "cpu", {"low": 0.005e9 / 10, "high": 5e9 / 10})
+    assert verdict(project) == 0
+
+
+def test_check_warns_when_the_clock_could_change(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    raw = spec()
+    r = go(raw, Recorder())
+    for boost in ("off", "unknown", "on"):
+        m = MACHINE.model_copy(update={"settings": {"boost": boost}})
+        save(project, raw, r.model_copy(update={"machine": m}))
+        assert verdict(project) == 0
+        assert ("boost on" in capsys.readouterr().out) == (boost == "on")

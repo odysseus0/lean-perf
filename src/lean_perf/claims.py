@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import polars as pl
 
 from lean_perf.models import Claim
-from lean_perf.stats import median, ratio
+from lean_perf.stats import Estimate, median, ratio
 from lean_perf.summary import values
 
 
@@ -21,6 +21,10 @@ class Verdict:
 def inside(x: float, claim: Claim) -> bool:
     assert claim.band is not None
     return claim.band.low <= x <= claim.band.high
+
+
+def shown(e: Estimate) -> str:
+    return f"{e.median:.4g} (95% CI {e.low:.4g} to {e.high:.4g})"
 
 
 def counts(df: pl.DataFrame, keys: list[str]) -> Verdict:
@@ -63,18 +67,18 @@ def check(claim: Claim, df: pl.DataFrame | None, exact: set[str] | None = None) 
         tested = (e.min, e.max) if claim.metric in exact else (e.median,)
         return Verdict(
             "PASS" if all(inside(x, claim) for x in tested) else "FAIL",
-            f"{claim.of} {claim.metric} median {e.median:.4g}, range {e.min:.4g} to {e.max:.4g}, "
+            f"{claim.of} {claim.metric} median {shown(e)}, range {e.min:.4g} to {e.max:.4g}, "
             f"band {claim.band.low:g} to {claim.band.high:g}",
         )
-    medians = []
-    extremes = []
+    series: list[list[float]] = []
     for label in claim.series:
         xs = values(df, label, claim.metric)
         if not xs:
             return Verdict("MISSING", f"no {claim.metric} for {label}")
-        medians.append(median(xs).median)
-        extremes += [min(xs), max(xs)]
-    shown = ", ".join(f"{s} {m:.4g}" for s, m in zip(claim.series, medians, strict=True))
+        series.append(xs)
+    estimates = [median(xs) for xs in series]
+    medians = [e.median for e in estimates]
+    listed = ", ".join(f"{s} {shown(e)}" for s, e in zip(claim.series, estimates, strict=True))
     if claim.kind == "order":
         steps = list(itertools.pairwise(medians))
         ok = (
@@ -82,10 +86,18 @@ def check(claim: Claim, df: pl.DataFrame | None, exact: set[str] | None = None) 
             if claim.direction == "rising"
             else all(a > b for a, b in steps)
         )
-        return Verdict("PASS" if ok else "FAIL", f"{claim.direction}: {shown}")
+        pairs = zip(itertools.pairwise(claim.series), itertools.pairwise(series), strict=True)
+        near = [f"{a} to {b}" for (a, b), (x, y) in pairs if _within_noise(x, y)]
+        noise = f"; within noise: {', '.join(near)}" if near else ""
+        return Verdict("PASS" if ok else "FAIL", f"{claim.direction}: {listed}{noise}")
     if claim.kind == "each":
-        ok = all(inside(m, claim) for m in (extremes if claim.metric in exact else medians))
-        return Verdict("PASS" if ok else "FAIL", f"each inside the band: {shown}")
-    base = medians[0]
-    ok = all(inside(m / base, claim) for m in medians)
-    return Verdict("PASS" if ok else "FAIL", f"each within band of the first: {shown}")
+        tested = [x for xs in series for x in xs] if claim.metric in exact else medians
+        ok = all(inside(x, claim) for x in tested)
+        return Verdict("PASS" if ok else "FAIL", f"each inside the band: {listed}")
+    ok = all(inside(m / medians[0], claim) for m in medians)
+    return Verdict("PASS" if ok else "FAIL", f"each within band of the first: {listed}")
+
+
+def _within_noise(x: list[float], y: list[float]) -> bool:
+    e = ratio(y, x)
+    return e.low <= 1 <= e.high

@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -30,3 +31,16 @@ def test_ratio_interval_brackets_the_point(a: list[float], b: list[float]):
     assert e.low <= e.median * (1 + 1e-9)
     assert e.median <= e.high * (1 + 1e-9)
     assert e.min <= e.median <= e.max
+
+
+@pytest.mark.parametrize("noise", ["even", "with slow runs"])
+def test_equal_versions_are_rarely_called_different(noise: str):
+    """At 5%, more than 32 of 400 would be a 2.7 sigma surprise; the draws are seeded."""
+    rng = np.random.default_rng(1)
+
+    def runs() -> list[float]:
+        spread = rng.normal(0, 0.02, 10) if noise == "even" else rng.lognormal(-4, 1, 10)
+        return list(100 * (1 + spread))
+
+    called = sum(not e.low <= 1 <= e.high for e in (ratio(runs(), runs()) for _ in range(400)))
+    assert called <= 32

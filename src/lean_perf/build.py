@@ -6,6 +6,7 @@ import hashlib
 import os
 import platform
 import subprocess
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from lean_perf.models import Experiments, Machine, Program
@@ -45,6 +46,44 @@ def digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def _version(package: str) -> str:
+    try:
+        return version(package)
+    except PackageNotFoundError:
+        return "not installed"
+
+
+def _first(paths: dict[str, dict[str, str]]) -> str:
+    """The meaning of the first of these kernel files that exists, or "unknown"."""
+    for path, meaning in paths.items():
+        try:
+            text = Path(path).read_text().strip()
+        except OSError:
+            continue
+        return meaning.get(text, text)
+    return "unknown"
+
+
+def settings() -> dict[str, str]:
+    """What else changes a time on this machine; the boost files are the ones BenchExec reads."""
+    cpu = "/sys/devices/system/cpu"
+    try:
+        memory = str(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE"))
+    except OSError, ValueError:
+        memory = "unknown"
+    return {
+        "boost": _first(
+            {
+                f"{cpu}/cpufreq/boost": {"0": "off", "1": "on"},
+                f"{cpu}/intel_pstate/no_turbo": {"0": "on", "1": "off"},
+            }
+        ),
+        "governor": _first({f"{cpu}/cpu0/cpufreq/scaling_governor": {}}),
+        "hardware threads": _first({f"{cpu}/smt/active": {"0": "off", "1": "on"}}),
+        "memory": memory,
+    }
+
+
 def machine(root: Path, name: str, experiments: Experiments) -> Machine:
     cpu = platform.processor()
     cpuinfo = Path("/proc/cpuinfo")
@@ -64,6 +103,8 @@ def machine(root: Path, name: str, experiments: Experiments) -> Machine:
         cores=os.cpu_count() or 0,
         kernel=platform.release(),
         toolchains={"python": platform.python_version()}
+        | {name: _version(name) for name in ("lean-perf", "benchexec")}
         | {tool: first_line(argv, root) for tool, argv in experiments.toolchains.items()},
         sources={s: digest(root / s) for s in sources},
+        settings=settings(),
     )

@@ -21,8 +21,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - [What must hold](docs/DESIGN.md#what-must-hold) of a comparison, a Run, a
   Claim and a Witness, and `tests/test_spec.py`, which checks it.
 
+- `compare` prints CPU time and peak memory beside the time, and `--metric cpu`
+  judges by CPU time. A Claim can name `cpu` or `memory`.
+- `--metric` and `--counts` read the `measurement: <name> <value>` lines that
+  Lean core's own benchmarks print.
+- A Run records the frequency boost, the governor, hardware threads, memory and
+  the versions of lean-perf and BenchExec. `check` warns when boost was on.
+- `check` prints a 95% interval for every kind of Claim, and names the steps of
+  an `order` that are within noise.
+
 ### Changed
 
+- `compare` and `run` draw new orders each time. Both used one fixed seed, so a
+  second set of runs repeated the first one's order. `run --seed` repeats one.
+- `compare` gives each run an environment of another size.
 - The example is a Lean program with a hidden copy. It was a C program.
 - The skill lives in `skills/lean-perf/`, so installing it copies three files
   and not the whole package. The glossary, design and case study are in `docs/`.
@@ -37,6 +49,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- Two commands that print nothing were reported as doing the same work.
+- A Run with several threads could be put on two hardware threads of one core.
 - A Witness could pass on words in its own header, such as the name of the
   function or the claim. Only the compiler output counts now.
 - A misspelt FileCheck directive was skipped. It is now an error.

@@ -63,11 +63,15 @@ are pointers and to what, and the heap objects and bytes of one value.
 alternation. Keep the old binary: `cp .lake/build/bin/app /tmp/app-old`.
 
 - `--counts states,depth` compares those `key=value` fields when the full
-  output includes times. Exit code 1 means the two did different work.
+  output includes times. Exit code 1 means the two did different work. A
+  program that prints nothing can't be checked: make it print a count.
 - *inconclusive* means this run can't tell. Raise `--rounds`, or use an input
   that runs longer; process start-up hides a gain in a program of a few
   milliseconds.
-- `--metric ns_per_item` compares a number the program prints.
+- `--metric ns_per_item` compares a number the program prints. `--metric cpu`
+  compares CPU time, which helps on a busy machine but hides waiting.
+- Peak memory is printed too. A table made larger in advance can buy its speed
+  there, so report both.
 
 **`lean-perf run` and `check`** are for numbers you publish: experiments on
 isolated cores with hardware counters, and a check that fails when a stated

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import socket
 import sys
 from dataclasses import dataclass, field
@@ -88,7 +89,8 @@ def cmd_compare(
         Parameter(help="comma-separated key=value keys that must agree (default: all output)"),
     ] = "",
     metric: Annotated[
-        str, Parameter(help="`wall`, or a numeric key=value the program prints (lower is better)")
+        str,
+        Parameter(help="`wall`, `cpu`, or a number the program prints (lower is better)"),
     ] = "wall",
     timeout: Annotated[float, Parameter(help="seconds for the whole comparison")] = 300.0,
 ) -> int:
@@ -111,7 +113,10 @@ def cmd_build() -> int:
 def cmd_run(
     *experiments: str,
     rounds: Annotated[int | None, Parameter(help="override round count per experiment")] = None,
-    seed: Annotated[int, Parameter(help="RNG seed for interleaved variant ordering")] = 20261217,
+    seed: Annotated[
+        int | None,
+        Parameter(help="repeat the order of an earlier Run (default: a new one, recorded)"),
+    ] = None,
     unisolated: Annotated[
         bool,
         Parameter(negative="", help="no BenchExec isolation, no counters"),
@@ -145,7 +150,7 @@ def cmd_run(
                 binaries,
                 machine,
                 executor,
-                seed=seed,
+                seed=secrets.randbits(32) if seed is None else seed,
                 rounds=rounds,
                 idle=idle.observe if unisolated else lambda: idle.wait_idle(idle_timeout),
             )
