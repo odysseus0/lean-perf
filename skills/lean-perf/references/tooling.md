@@ -35,14 +35,15 @@ instruction. Then, on Linux:
 perf record -o /tmp/app.data .lake/build/bin/app large.txt
 perf report -i /tmp/app.data --stdio -s srcfile       # how much is lean.h
 perf report -i /tmp/app.data --stdio -s sym,srcline   # which line, in which function
-sed -n 1858p "$(lean --print-prefix)/include/lean/lean.h"
+sed -n 1850,1858p "$(lean --print-prefix)/include/lean/lean.h"
 ```
 
 ```
-36.12%  l_warm1   lean.h:1858     static inline lean_obj_res lean_usize_to_nat(size_t n) {
+36.12%  l_warm1   lean.h:1858
 ```
 
-So a third of that program converted indices to `Nat`. The name of the runtime
+Line 1858 is in `lean_usize_to_nat`, so a third of that program's time went to
+turning indices into `Nat`. The name of the runtime
 function says which of the [costs](lean-costs.md) it is.
 
 - For which line copies or allocates, and why: `leanprof run` and `leanprof explain`.
