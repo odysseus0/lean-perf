@@ -1,6 +1,6 @@
-/-! Known answers for `lean-perf audit`: ordinary loops from ordinary programs. Each has one
-planted waste, named after the check that must catch it, and a twin with the same output
-that must pass. `waste <case> <n>` prints how many items it handled, and a sum. -/
+/-! Known answers for `lean-perf record`: ordinary loops from ordinary programs. Each has one
+planted waste, named after what must show it, and a twin with the same output
+without it. `waste <case> <n>` prints how many items it handled, and a sum. -/
 
 /-- Stands for the proof that an index is in range, which costs nothing when the program runs. -/
 axiom inRange (p : Prop) : p

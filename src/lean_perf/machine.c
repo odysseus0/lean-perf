@@ -1,5 +1,5 @@
 /* What this machine charges for the four things a program cannot avoid, in ns.
-   Called by audit.py with the size in bytes of the memory to read from. */
+   Called by record.py with the size in bytes of the memory to read from. */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>

@@ -12,7 +12,6 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from lean_perf import (
-    audit,
     build,
     check,
     compare,
@@ -20,6 +19,9 @@ from lean_perf import (
     execute,
     idle,
     layout,
+    read,
+    record,
+    repeats,
     runner,
     summary,
     witnesses,
@@ -102,29 +104,111 @@ def cmd_compare(
     )
 
 
-@app.command(name="audit", group="Judge")
-def cmd_audit(
-    plan: Annotated[Path, Parameter(help="the project's answers")] = Path("audit.toml"),
+SOURCE = "a file that `record` wrote, or a command to record now"
+Unit = Annotated[
+    str, Parameter(help="what the program prints a count of, as `items=12` or `12 items`")
+]
+
+
+Less = Annotated[
+    str, Parameter(name="--less", help="take away what this smaller run took, such as start-up")
+]
+
+
+def _find(source: str, without: str, unit: str) -> record.Recording:
+    r = record.find(_ctx.root, source, unit)
+    return read.less(r, record.find(_ctx.root, without, unit)) if without else r
+
+
+@app.command(name="record", group="Measure")
+def cmd_record(
+    command: Annotated[str, Parameter(help="the compiled program with its input")],
     *,
-    again: Annotated[
-        bool, Parameter(negative="", help="judge the last evidence again, without measuring")
-    ] = False,
+    output: Annotated[Path, Parameter(alias="-o", help="the file to write")] = Path(
+        "recording.json"
+    ),
+    unit: Unit = "",
 ) -> int:
-    """Say if a program is optimized well enough; exit 0 for yes, 1 for no, 2 for undecided."""
-    path = _ctx.root / plan
-    answers = audit.Plan.load(path)
-    kept = path.with_suffix(".json")
-    if again and not kept.is_file():
-        raise SystemExit(f"error: no {kept}: run without --again first")
-    if again:
-        evidence = audit.Evidence.model_validate_json(kept.read_text())
-    else:
-        evidence = audit.gather(_ctx.root, answers)
-        kept.write_text(evidence.model_dump_json(indent=1) + "\n")
-    findings = audit.judge(evidence, answers, _ctx.root)
-    code, words = audit.verdict(findings)
-    print(f"{audit.render(findings)}\n\n{words}")
-    return code
+    """Measure one command once, into a file that the tools below read."""
+    r = record.record(_ctx.root, [command], unit)[0]
+    (_ctx.root / output).write_text(r.model_dump_json(indent=1) + "\n")
+    print(f"{read.head(r)}\nwrote {output}")
+    return 0
+
+
+@app.command(name="spend", group="Measure")
+def cmd_spend(
+    source: Annotated[str, Parameter(help=SOURCE)],
+    *,
+    cost: Annotated[str, Parameter(help="only this cost, and who asks for it")] = "",
+    without: Less = "",
+    unit: Unit = "",
+) -> int:
+    """Where the time goes: by cost of compiled Lean, and by function."""
+    print(read.spend(_find(source, without, unit), cost))
+    return 0
+
+
+@app.command(name="waits", group="Measure")
+def cmd_waits(
+    source: Annotated[str, Parameter(help=SOURCE)], *, without: Less = "", unit: Unit = ""
+) -> int:
+    """How the time compares with the least its instructions, misses and wrong guesses take."""
+    print(read.waits(_find(source, without, unit)))
+    return 0
+
+
+@app.command(name="growth", group="Measure")
+def cmd_growth(
+    small: Annotated[str, Parameter(help=SOURCE)],
+    large: Annotated[str, Parameter(help="the same for a larger input")],
+    *,
+    unit: Unit = "",
+) -> int:
+    """What is paid once and what each unit of input takes, from two sizes."""
+    print(read.growth(*(record.find(_ctx.root, s, unit) for s in (small, large))))
+    return 0
+
+
+@app.command(name="repeats", group="Measure")
+def cmd_repeats(source: Annotated[str, Parameter(help=SOURCE)], *, unit: Unit = "") -> int:
+    """How often hot functions get arguments they have just had."""
+    r = record.find(_ctx.root, source, unit)
+    print(repeats.show(r, repeats.look(_ctx.root, r)))
+    return 0
+
+
+@app.command(name="survey", group="Measure")
+def cmd_survey(
+    command: Annotated[str, Parameter(help="the compiled program with its input")],
+    small: Annotated[str, Parameter(help="the same with a smaller input, for `growth`")] = "",
+    *,
+    unit: Unit = "",
+    output: Annotated[Path, Parameter(alias="-o", help="the folder for the files")] = Path(
+        "survey"
+    ),
+) -> int:
+    """Run the tools of this group on one measurement, and print what each says."""
+    found = record.record(_ctx.root, [command, *([small] if small else [])], unit)
+    folder = _ctx.root / output
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, r in zip(("large", "small"), found, strict=False):
+        (folder / f"{name}.json").write_text(r.model_dump_json(indent=1) + "\n")
+    r = found[0]
+    looks = {
+        "spend": lambda: read.spend(r),
+        "waits": lambda: read.waits(read.less(r, found[1]) if small else r),
+    }
+    if small and unit:
+        looks["growth"] = lambda: read.growth(found[1], r)
+    looks["repeats"] = lambda: repeats.show(r, repeats.look(_ctx.root, r))
+    for name, look in looks.items():
+        try:
+            print(f"== {name}\n{look()}\n")
+        except SystemExit as e:
+            print(f"== {name}\n{e}\n")
+    print(f"wrote {output}/*.json")
+    return 0
 
 
 @app.command(name="build", group="Time")

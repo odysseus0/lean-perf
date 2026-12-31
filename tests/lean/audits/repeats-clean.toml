@@ -1,8 +1,0 @@
-unit = "items"
-run = ".lake/build/bin/waste repeats-clean 4800000"
-small = ".lake/build/bin/waste repeats-clean 50000"
-count = ".lake/build/bin/waste repeats-clean 100000"
-calls = ".lake/build/bin/waste-calls repeats-clean 100000"
-
-[needed]
-"score" = "asked for once for each item"

@@ -1,157 +1,62 @@
-"""Runs inside gdb: how many different arguments do a function's calls get?
+"""Do the functions that hold the work get arguments they have just had?"""
 
-For each function it lets half of the calls pass, or SKIP of them, then reads
-the arguments of the next CALLS, where it is called and not where it starts: a loop may jump back
-to the start with its arguments in other places. An object counts by its content; one
-larger than LIMIT bytes counts by its address and start, so two calls that
-differ only deep inside it look the same, and the function is marked `partly`.
-"""
+from __future__ import annotations
 
-import hashlib
 import json
 import os
-import signal
-import struct
-import threading
-import time
+import shlex
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
 
-import gdb  # ty: ignore[import-not-found]
+from pydantic import TypeAdapter
 
-CALLS = 2000
-SKIP = 20000
-SECONDS = 20
-LIMIT = 4096
-CLOSURE, ARRAY, SCALARS, STRING, BIGNUM = 245, 246, 248, 249, 250
+from lean_perf.read import head
+from lean_perf.record import HERE, Recording, error, program, shown, symbols
 
-
-def content(address, budget, seen):
-    """The bytes that tell a Lean object from another; `seen` notes what was cut short."""
-    if address & 1 or address == 0:
-        return struct.pack("<Q", address)
-
-    def memory(at, size):
-        return bytes(gdb.selected_inferior().read_memory(at, size)) if size > 0 else b""
-
-    if budget[0] <= 0:
-        seen["partly"] = True
-        return struct.pack("<Q", address)
-    _, size, other, tag = struct.unpack("<iHBB", memory(address, 8))
-    out = bytes([tag, other])
-    if tag < CLOSURE:
-        budget[0] -= size or 8
-        fields = struct.unpack(f"<{other}Q", memory(address + 8, 8 * other))
-        scalars = memory(address + 8 + 8 * other, max(size - 8 - 8 * other, 0))
-        return out + scalars + b"".join(content(f, budget, seen) for f in fields)
-    if tag == ARRAY:
-        (n,) = struct.unpack("<Q", memory(address + 8, 8))
-        read = min(n, LIMIT // 8)
-        cells = struct.unpack(f"<{read}Q", memory(address + 24, 8 * read))
-        budget[0] -= 8 * read
-        out += struct.pack("<Q", n) + b"".join(content(c, budget, seen) for c in cells)
-        if read == n:
-            return out
-    if tag in (SCALARS, STRING):
-        (n,) = struct.unpack("<Q", memory(address + 8, 8))
-        n *= max(other, 1)
-        read = min(n, LIMIT)
-        budget[0] -= read
-        out += struct.pack("<Q", n) + memory(address + (24 if tag == SCALARS else 32), read)
-        if read == n:
-            return out
-    seen["partly"] = True
-    return out + struct.pack("<Q", address)
+SEEN = TypeAdapter(dict[str, dict[str, int]])
 
 
-def arguments(frame, types, jump):
-    """What a call is about to pass, by the C calling convention.
-
-    Debug information often says that an argument is lost when it isn't. Before
-    a jump into the function, the stack holds the return address already.
-    """
-    arm = "aarch64" in frame.architecture().name()
-    whole = [f"x{i}" for i in range(8)] if arm else ["rdi", "rsi", "rdx", "rcx", "r8", "r9"]
-    float_register = "d{}" if arm else "xmm{}"
-    stack = int(frame.read_register("sp")) + (8 if jump and not arm else 0)
-    floats = 0
-    for kind in types:
-        pointer = kind.code == gdb.TYPE_CODE_PTR
-        if kind.code == gdb.TYPE_CODE_FLT and floats < 8:
-            register = frame.read_register(float_register.format(floats))
-            floats += 1
-            value = int(register["u"] if arm else register["v2_int64"][0])
-        elif whole:
-            value = int(frame.read_register(whole.pop(0)))
-        else:
-            (value,) = struct.unpack("<Q", bytes(gdb.selected_inferior().read_memory(stack, 8)))
-            stack += 8
-        size = 8 if pointer else min(kind.sizeof, 8)
-        yield pointer, value & ((1 << (8 * size)) - 1)
+def look(root: Path, r: Recording, often: int = 1000) -> dict[str, dict[str, int]]:
+    """For each hot function, by symbol: calls read, how many differed, and if some were cut short."""
+    start = symbols(program(r.command, root), root).get("main")
+    if start is None or not shutil.which("gdb"):
+        raise error("this needs gdb, and a program with symbols")
+    hot = {f.symbol: f.sites for f in r.functions if f.calls >= often}
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "seen.json"
+        ask = json.dumps({"main": start, "out": str(out), "functions": hot})
+        try:
+            p = subprocess.run(
+                ["gdb", "-q", "-batch", "-nx", "-x", str(HERE / "arguments.py"), "--args", *shlex.split(r.command)],
+                cwd=root, env=os.environ | {"LEAN_PERF_ASK": ask}, capture_output=True, text=True, timeout=120,
+            )  # fmt: skip
+        except subprocess.TimeoutExpired:
+            raise error("gdb took more than 120 s; use a smaller input") from None
+        if not out.exists():
+            raise error(
+                f"gdb could not read the arguments; is there debug information?\n{p.stderr[-1000:]}"
+            )
+        return SEEN.validate_json(out.read_text())
 
 
-class Function:
-    def __init__(self, name):
-        signature = gdb.parse_and_eval(f"'{name}'").type.strip_typedefs()
-        self.types = [f.type.strip_typedefs() for f in signature.fields()]
-        self.seen = {"calls": 0, "different": 0, "partly": False}
-        self.inputs = set()
-
-
-class Site(gdb.Breakpoint):
-    def __init__(self, function, address, calls):
-        super().__init__(f"*{address}", internal=True)
-        self.silent = True
-        self.function = function
-        self.ignore_count = min(calls // 2, SKIP)
-        text = gdb.selected_inferior().architecture().disassemble(address)[0]["asm"]
-        self.jump = text.startswith(("j", "b "))
-
-    def stop(self):
-        f = self.function
-        if f.seen["calls"] >= CALLS:
-            self.enabled = False
-            return False
-        digest = hashlib.blake2b(digest_size=16)
-        for pointer, value in arguments(gdb.newest_frame(), f.types, self.jump):
-            digest.update(content(value, [LIMIT], f.seen) if pointer else struct.pack("<Q", value))
-            digest.update(b"|")
-        f.inputs.add(digest.digest())
-        f.seen["calls"] += 1
-        f.seen["different"] = len(f.inputs)
-        return False
-
-
-def interrupt_after(seconds, number):
-    def send():
-        time.sleep(seconds)
-        pid = gdb.selected_inferior().pid
-        if pid:
-            os.kill(pid, number)
-
-    threading.Thread(target=send, daemon=True).start()
-
-
-def main():
-    ask = json.loads(os.environ["LEAN_PERF_ASK"])
-    for setting in ("pagination off", "confirm off", "breakpoint pending off"):
-        gdb.execute(f"set {setting}")
-    gdb.execute("handle SIGINT stop nopass", to_string=True)
-    gdb.execute("tbreak main", to_string=True)
-    gdb.execute(f"run {gdb.parameter('args')} > /dev/null", to_string=True)
-    moved = int(gdb.parse_and_eval("(unsigned long)&main")) - ask["main"]
-    watched = {}
-    if gdb.selected_inferior().pid:
-        for name, sites in ask["functions"].items():
-            watched[name] = Function(name)
-            for address, calls in sites:
-                Site(watched[name], address + moved, calls)
-        interrupt_after(SECONDS, signal.SIGINT)
-        said = gdb.execute("continue", to_string=True)
-        if "Python Exception" in said:
-            raise SystemExit(said)
-        if gdb.selected_inferior().pid:
-            gdb.execute("kill", to_string=True)
-    with open(ask["out"], "w") as f:
-        json.dump({name: f.seen for name, f in watched.items()}, f)
-
-
-main()
+def show(r: Recording, seen: dict[str, dict[str, int]]) -> str:
+    whole = max(r.total("instructions"), 1)
+    lines = [f"{'seen before':>12}{'calls read':>12}{'holds':>8}"]
+    for f in r.functions:
+        s = seen.get(f.symbol)
+        if s and s["calls"]:
+            again = 1 - s["different"] / s["calls"]
+            note = "  (large arguments compared by address and first 4 KB)" if s["partly"] else ""
+            lines.append(
+                f"{again:>12.0%}{s['calls']:>12,}{f.instructions / whole:>8.0%}  {shown(f.symbol)}{note}"
+            )
+    if len(lines) == 1:
+        lines = [
+            "No function of the program that holds 1% of the instructions is called 1,000 times."
+        ]
+    return "\n\n".join([head(r), "\n".join(lines),
+        "`holds` is the share of the instructions, with what the function calls. It read up to 2,000 calls in a row, so a "
+        "repeat farther apart is not seen, nor is a function that the C compiler merged into its caller: a build with "
+        "-g -fno-inline shows those. A repeat is wasted only if the function always gives the same result."])  # fmt: skip

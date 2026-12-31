@@ -1,8 +1,0 @@
-unit = "items"
-run = ".lake/build/bin/waste abstractions-clean 180000000"
-small = ".lake/build/bin/waste abstractions-clean 500000"
-count = ".lake/build/bin/waste abstractions-clean 1000000"
-calls = ".lake/build/bin/waste-calls abstractions-clean 1000000"
-
-[needed]
-"foldKnown" = "the hash"

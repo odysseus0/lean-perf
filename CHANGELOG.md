@@ -6,11 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `lean-perf audit` says whether a program is optimized well enough: a valid
-  build, Lean's five costs, start-up, growth, repeated work, wrong guesses at branches, waiting for memory, distance
-  from a floor, and what is left. It comes with a
-  [runbook](skills/lean-perf/references/audit.md) and a
-  [template](skills/lean-perf/assets/audit.toml).
+- `lean-perf record` measures a compiled program once, and `spend`, `waits`,
+  `growth` and `repeats` each answer one question from that file: where the time goes, how
+  much of it is waiting, what each unit of input takes, and whether work is
+  done twice. `survey` runs them together. They report and don't judge.
+  [Measuring](skills/lean-perf/references/measuring.md) says how to use them.
 - [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md), with the sizes
   measured in the case study.
 - `lean-perf costs <Module>` lists, function by function, where five costs of

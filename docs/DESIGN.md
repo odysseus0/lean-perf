@@ -41,9 +41,10 @@ same number.
    the tool that starts it. Peak memory too small to see is shown as *at
    most*, and is missing from a Run.
 
-10. **Audit.** `audit` says OPTIMIZED only when every check passed. A check
-   that could not look is OPEN, and a wrong build ends the audit
-   ([`tests/test_audit.py`](../tests/test_audit.py)).
+10. **Recordings.** The rows of a Recording add up to all that was counted, and
+   the tools that read it report without judging: they exit 0 whatever they
+   find, and each says what it can't see
+   ([`tests/test_measure.py`](../tests/test_measure.py)).
 
 One FAIL makes `check` exit 1.
 
@@ -63,33 +64,34 @@ One FAIL makes `check` exit 1.
 To check the suite itself, break the code on purpose for one property and see
 its test fail.
 
-## `audit` measures first and judges after
+## `record` measures once, small tools ask
 
-Optimizing is a search with no end. Whether a program still has waste of a known kind is
-a question with an answer, so `audit` answers only that. It has two halves with
-a file between them:
+An earlier version, `audit`, joined all of this into one answer: optimized, not
+optimized or undecided. We took that out on 2026-12-31. Whether a program is
+optimized depends on what it is for and on designs nobody has tried, so no fixed
+set of checks and limits fits every program, and a pass would claim more than
+anyone can know.
 
-- **Measuring** (`gather`) runs the program under callgrind for exact counts,
-  perf for time, and gdb for the arguments of hot functions, and writes the
-  Evidence. Nothing in it depends on what the program is for.
-- **Judging** (`judge`) is a function of the Evidence and `audit.toml`. New
-  limits, reasons or checks need no new measurement, and the tests judge
-  recorded Evidence with no Lean installed.
+- **`record`** runs the program under callgrind for exact counts and perf for time,
+  and writes a Recording. That is the slow part, so it is done once.
+- **`spend`, `waits`, `growth` and `repeats`** each answer one question from it. They
+  hold no limits: they print numbers, largest first. `repeats` runs the program
+  again under gdb, to read the arguments of the hot functions.
+- **`--less`** takes a smaller run away from a larger one. The result is a Recording too,
+  so every question can be asked of the work without start-up.
+- **`survey`** runs them together and adds nothing.
 
-All that differs between programs is in `audit.toml`: the unit, the inputs, the
-floor, the reasons, the limits, and commands of the project's own that read the
-Evidence. If a rule needs to know what kind of program it judges, it
-belongs there.
+A new question is a new reader of the file, or `jq`. A floor is a program, so
+`compare` measures it.
 
 **Why not leanprof alone.** We ran
 [leanprof](https://github.com/lambdaclass/leanprof) (`fbf425d`) on the planted
 programs of [`Waste.lean`](../tests/lean/Waste.lean) on 2026-12-30. It counts
 copies, allocations, closure calls and atomic reference counts exactly, with
-the line and often the reason, so `audit` sends the reader there for the cause.
+the line and often the reason, so `spend` sends the reader there for the cause.
 It doesn't show `Nat` arithmetic, repeated work, work that grows with the input,
-or reads that wait for each other. Its `judge` compares two versions, so it
-can't say that one is good enough. `audit` takes its own counts of the four
-costs since they fall out of the run it needs anyway, on the
+wrong guesses, or reads that wait for each other. `spend` takes its own counts of
+the other costs since they fall out of the run it needs anyway, on the
 program as shipped; leanprof measures an instrumented build.
 
 **How a cost is found.**
@@ -98,31 +100,15 @@ program as shipped; leanprof measures an instrumented build.
   The debug information says which function of `lean.h` each instruction came
   from.
 - The C compiler merges `Nat` arithmetic with the code around it, so much of
-  it loses that mark. `audit` therefore also counts how often each line of the generated C
-  that asks for a `Nat` operation ran, and takes four instructions for each.
-  Without this it saw 11% of the instructions where the real share was over half.
+  it loses that mark. `record` therefore also counts how often each line of the
+  generated C that asks for a `Nat` operation ran. In one program the marks
+  showed 11% of the instructions where the real share was over half.
 - A reference dropped by `lean_dec_ref_cold` that frees nothing was on an
-  object shared between threads, and its count is atomic.
-
-**Two thresholds for a cost**, time and instructions. Allocations took 7% of
-the instructions and 3% of the time in a program that mostly waits for memory,
-and `Nat` checks can hide behind the same misses the other way round.
-
-**Wrong guesses at branches** have a check of their own, since `waiting` counts them
-as part of the least time: a filter that lost 64% of its time to them passed
-every other check but the floor. Callgrind simulates a simple predictor, and real ones do
-better, so a low simulated count passes and a high one stays OPEN. Only the
-processor's own counter can fail a program.
-
-**Start-up is judged apart.** The cost of a unit is the difference between two
-inputs, so a table far too large for its input would vanish from it. `startup`
-shows that fixed time and asks for a reason; it can't tell waste from need.
-
-**Limits.** 5% because a search may stop when the next gain is under that.
-The least time of `waiting` assumes that nothing depends on anything else,
-which no program reaches; 2.5 times it was chosen on the programs in
-`tests/lean/audits` and one model checker, and it fails only when misses can
-explain the gap.
+  object shared between threads, and its count is atomic. One drop can free
+  many objects, so the count can be too low.
+- Functions that call each other in a circle each hold nearly all of the
+  circle's work in callgrind's count. `functions` counts for such a function
+  what it does itself and what it calls outside the circle.
 
 ## `costs` reads the compiler's IR
 

@@ -33,12 +33,10 @@ Report what you tried and dropped too.
 
 ## When to stop
 
-`lean-perf audit` says whether a program is optimized well enough, and if not,
-which kind of waste is left. Copy [assets/audit.toml](assets/audit.toml) into
-the project, fill it in, and follow
-[references/audit.md](references/audit.md). Stop at OPTIMIZED, not when you run
-out of ideas: a program can spend nearly all its time in the part that must be
-there and still be several times too slow.
+No tool can say that a program is as fast as it can be. Before you stop, know
+where the remaining time goes, how far the program is from a floor you wrote,
+and which other design you ruled out and why. Report those three.
+[references/measuring.md](references/measuring.md) shows how to find them.
 
 ## The tool
 
@@ -56,9 +54,12 @@ around it. Add a function's name to read its IR.
 - It reads one module and follows no call into another. A copy it can't see is
   still possible: `dbgTraceIfShared` settles it at run time.
 
-**`lean-perf audit`** runs the program and judges it, as above. It needs Linux
-with valgrind, perf, gdb, llvm-symbolizer and a C compiler. The flake brings them:
-`nix develop github:odysseus0/lean-perf`.
+**`lean-perf spend`, `waits`, `growth`, `repeats`** each answer one question
+about a compiled program: where the time goes, how much of it is waiting, what
+each unit of input takes, and whether work is done twice. **`record`** measures once
+for all of them, and **`survey`** runs them together. They report and don't judge.
+They need Linux with valgrind, perf, gdb, llvm-symbolizer and a C compiler,
+which the flake brings: `nix develop github:odysseus0/lean-perf`.
 
 **`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
 fields are erased, which sit in the object as scalars and at which byte, which
@@ -99,7 +100,7 @@ their terms.
 - [references/lean-costs.md](references/lean-costs.md): where compiled Lean
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
-- [references/audit.md](references/audit.md): the runbook for deciding that a
-  program is done.
+- [references/measuring.md](references/measuring.md): which tool answers which
+  question about a compiled program, and how to look for what is left to gain.
 - [references/tooling.md](references/tooling.md): how to print each stage from
   Lean to assembly.

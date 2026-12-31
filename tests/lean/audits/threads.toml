@@ -1,5 +1,0 @@
-unit = "items"
-run = ".lake/build/bin/waste threads 3000000"
-small = ".lake/build/bin/waste threads 100000"
-count = ".lake/build/bin/waste threads 200000"
-calls = ".lake/build/bin/waste-calls threads 200000"

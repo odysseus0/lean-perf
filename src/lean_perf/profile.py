@@ -26,7 +26,7 @@ EVENTS = ("Ir", "DLmr", "Bcm")
 
 @dataclass
 class Profile:
-    """`at`, `wrong` (branches guessed wrong) and `samples` go by (object file, address in it)."""
+    """`at` (instructions), `missed` (reads from memory), `wrong` (branches) and `samples` go by (object file, address in it)."""
 
     program: str
     totals: dict[str, int]
@@ -36,6 +36,7 @@ class Profile:
     inside: Counter[tuple[str, str]]
     sites: dict[str, Counter[int]]
     wrong: Counter[tuple[str, int]] = field(default_factory=Counter)
+    missed: Counter[tuple[str, int]] = field(default_factory=Counter)
     samples: Counter[tuple[str, int]] = field(default_factory=Counter)
 
 
@@ -73,6 +74,8 @@ def callgrind(text: str, program: str) -> Profile:
                 totals[event] += cost
                 if event == "Bcm" and cost:
                     out.wrong[key] += cost
+                if event == "DLmr" and cost:
+                    out.missed[key] += cost
             out.at[key] += costs[0] if costs else 0
             out.function[key] = caller
         elif m := NAMED.match(line):

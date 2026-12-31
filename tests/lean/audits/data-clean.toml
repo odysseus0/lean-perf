@@ -1,8 +1,0 @@
-unit = "items"
-run = ".lake/build/bin/waste data-clean 64000000"
-small = ".lake/build/bin/waste data-clean 200000"
-count = ".lake/build/bin/waste data-clean 400000"
-calls = ".lake/build/bin/waste-calls data-clean 400000"
-
-[needed]
-"moveFlat" = "the arithmetic of the step"
