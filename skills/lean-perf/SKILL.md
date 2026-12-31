@@ -34,32 +34,30 @@ Report what you tried and dropped too.
 ## When to stop
 
 No tool can say that a program is as fast as it can be. Before you stop, know
-where the remaining time goes, how far the program is from a floor you wrote,
+where the remaining time goes, how far the program is from a lower bound you wrote,
 and which other design you ruled out and why. Report those three.
-[references/measuring.md](references/measuring.md) shows how to find them.
+[references/profiling.md](references/profiling.md) shows how to find them.
 
 ## The tool
 
 Install with `uv tool install git+https://github.com/odysseus0/lean-perf`, and
 run it in the Lake project.
 
-**`lean-perf costs <Module>`** lists, for each function a loop runs, where five
-costs of compiled Lean appear. The word at the left of a line is a section of
-[references/lean-costs.md](references/lean-costs.md), which says what gets
-around it. Add a function's name to read its IR.
+**`lean-perf costs <Module>`** lists, for each function a loop runs, where the
+costs of compiled Lean appear. [references/lean-costs.md](references/lean-costs.md)
+says what gets around each. Add a function's name to read its IR.
 
 - It shows where a cost is, not how much time it takes. A profiler shows which
-  functions matter; a `copies` line inside a loop is worth a look first, since
+  functions matter; a `copy` line inside a loop is worth a look first, since
   its cost grows with the data.
 - It reads one module and follows no call into another. A copy it can't see is
   still possible: `dbgTraceIfShared` settles it at run time.
 
-**`lean-perf spend`, `waits`, `growth`, `repeats`** each answer one question
-about a compiled program: where the time goes, how much of it is waiting, what
-each unit of input takes, and whether work is done twice. **`record`** measures once
-for all of them, and **`survey`** runs them together. They report and don't judge.
-They need Linux with valgrind, perf, gdb, llvm-symbolizer and a C compiler,
-which the flake brings: `nix develop github:odysseus0/lean-perf`.
+**`lean-perf record -- <program>`** and **`lean-perf report`** show where the time
+goes, as `perf` does, and tell the costs of Lean's runtime apart from your code.
+**`lean-perf redundancy`** shows which hot functions get arguments they have just had.
+They need Linux with perf, valgrind, gdb and llvm-symbolizer, which the flake
+brings: `nix develop github:odysseus0/lean-perf`.
 
 **`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
 fields are erased, which sit in the object as scalars and at which byte, which
@@ -100,7 +98,7 @@ their terms.
 - [references/lean-costs.md](references/lean-costs.md): where compiled Lean
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
-- [references/measuring.md](references/measuring.md): which tool answers which
-  question about a compiled program, and how to look for what is left to gain.
+- [references/profiling.md](references/profiling.md): from a slow program to a
+  faster one, what each column means, and what other tools are for.
 - [references/tooling.md](references/tooling.md): how to print each stage from
   Lean to assembly.

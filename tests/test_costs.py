@@ -17,12 +17,12 @@ PAGE = Path(__file__).resolve().parents[1] / "skills/lean-perf/references/lean-c
 @pytest.mark.parametrize(
     ("function", "cost", "what"),
     [
-        ("copies", "copies", "ByteArray.set! updates field 0 of argument 1 while argument 1"),
-        ("boxes", "data", "boxes a UInt64"),
-        ("indirect", "abstractions", "calls a function it was passed"),
-        ("tuples", "abstractions", "allocates Prod.mk"),
+        ("copies", "copy", "ByteArray.set! updates field 0 of argument 1 while argument 1"),
+        ("boxes", "box", "boxes a UInt64"),
+        ("indirect", "closure", "calls a function it was passed"),
+        ("tuples", "alloc", "allocates Prod.mk"),
         ("bigNumbers", "nat", "Nat.add"),
-        ("counted", "threads", "counts references to argument 1"),
+        ("counted", "rc", "counts references to argument 1"),
     ],
 )
 def test_each_cost_is_found(function: str, cost: str, what: str):
@@ -32,11 +32,11 @@ def test_each_cost_is_found(function: str, cost: str, what: str):
 @pytest.mark.parametrize(
     ("function", "cost"),
     [
-        ("inPlace", "copies"),
-        ("unboxed", "data"),
-        ("direct", "abstractions"),
+        ("inPlace", "copy"),
+        ("unboxed", "box"),
+        ("direct", "closure"),
         ("direct", "nat"),
-        ("uncounted", "threads"),
+        ("uncounted", "rc"),
     ],
 )
 def test_the_twin_without_it_is_not_accused(function: str, cost: str):

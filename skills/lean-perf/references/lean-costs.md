@@ -3,8 +3,8 @@
 Lean's compiler hides some costs that C, C++ or Rust would show in the types.
 These are the general ones, checked on `nightly-2026-12-15`. Each says what
 Lean does, which programs it touches, how to see it, and what gets around it.
-`lean-perf costs <Module>` looks for all five and starts each line with the word
-given here.
+`lean-perf costs <Module>` finds them in compiled code, and `lean-perf report` in
+a running program. Both name them after the functions of Lean's runtime.
 
 They describe the current compiler and will age. The Lean team
 [plans](https://lean-lang.org/fro/roadmap/y4-1) stack-allocated objects,
@@ -21,7 +21,7 @@ values, and a wide scalar such as `UInt64` or `Float` gets
 
 - **Touches:** programs that keep many small records, numeric arrays, or keys
   in hash tables. They pay in allocation and in cache misses.
-- **See it:** `data` in `lean-perf costs`; `lean-perf layout` for the pointers
+- **See it:** `alloc` and `box` in `lean-perf costs`; `lean-perf layout` for the pointers
   and bytes of one type; `lean_alloc_ctor` and `lean_box_uint64` in the generated C;
   cache misses that grow with the data.
 - **Watch for:** a record rebuilt to change one counter, which can allocate on
@@ -48,7 +48,7 @@ the old record, or reads from it.
 
 - **Touches:** any loop that updates an array, table or string, above all one
   stored inside another structure.
-- **See it:** `copies` in `lean-perf costs`; `dbgTraceIfShared`;
+- **See it:** `copy` in `lean-perf costs`; `dbgTraceIfShared`;
   `Array.markLinear` or `ByteArray.markLinear`, which turn a later copy into a
   panic when `LEAN_ABORT_ON_NONLINEAR` is set; an `inc` on the object before the write in
   the compiler's IR; [`leanprof`](https://github.com/lambdaclass/leanprof),
@@ -70,7 +70,7 @@ on every turn of the loop it stands in.
 
 - **Touches:** hot loops written in idiomatic style, and generic library code
   called from them.
-- **See it:** `abstractions` in `lean-perf costs`; `lean_apply_*`, `lean_array_push` or `lean_alloc_ctor` inside a
+- **See it:** `closure` and `alloc` in `lean-perf costs`; `lean_apply_*`, `lean_array_push` or `lean_alloc_ctor` inside a
   loop in the generated C; `trace.Compiler.specialize`.
 - **Gets around it:** `@[inline]` and `@[specialize]`; a `ForIn` instance that
   produces elements as the loop asks for them; a tail-recursive function with
@@ -96,7 +96,7 @@ updates copy it, even with one reference left.
 
 - **Touches:** tasks that read a common table, and data handed from task to
   task and then updated.
-- **See it:** `threads` in `lean-perf costs`; `inc` and `dec` on the shared object inside the loop, in the IR;
+- **See it:** `rc` and `mt` in `lean-perf costs`; `inc` and `dec` on the shared object inside the loop, in the IR;
   time per operation that rises with the thread count.
 - **Gets around it:** borrowed parameters (`@&`), so the loop leaves the count
   alone; data created, updated and kept inside one task.

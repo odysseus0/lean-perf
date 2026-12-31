@@ -57,12 +57,12 @@ costs you can't see in the source:
 
 ```
 tallyEager  (loop)
-  copies        ByteArray.set! updates field 0 of argument 1 while argument 1 is still in use, so it copies
-  data          allocates Tally.mk when it cannot reuse the old one  x2
+  copy          ByteArray.set! updates field 0 of argument 1 while argument 1 is still in use, so it copies
+  alloc         allocates Tally.mk when it cannot reuse the old one  x2
   nat           USize.toNat x1, Nat.add x1
 
 tallyLate  (loop)
-  data          allocates Tally.mk when it cannot reuse the old one  x2
+  alloc         allocates Tally.mk when it cannot reuse the old one  x2
   nat           USize.toNat x1, Nat.add x1
 ```
 
@@ -97,19 +97,21 @@ Array Tally: pointer to 24 bytes + 8 per slot of capacity
 
 Offsets count from the start of the object, whose first 8 bytes are its header.
 
-`spend`, `waits`, `growth` and `repeats` each answer one question about a
-compiled program: where the time goes, how much of it is waiting, what each unit
-of input takes, and whether work is done twice. `survey` runs them on one
-measurement. On Linux:
+`record` and `report` work like `perf record` and `perf report`, for Lean. Most
+of Lean's runtime is inlined into your functions, so other profilers charge it
+to your code. `report` tells it apart. On Linux:
 
 ```sh
 nix develop github:odysseus0/lean-perf
-lean-perf survey ".lake/build/bin/app large.txt" ".lake/build/bin/app small.txt" --unit rows
+lean-perf record -- .lake/build/bin/app large.txt
+lean-perf report
+lean-perf redundancy
 ```
 
-They report and don't judge, and each says what it can't see.
-[Measuring](skills/lean-perf/references/measuring.md) says how to use them one
-at a time and what the file they share holds.
+`redundancy` shows which hot functions get arguments they have just had. Each
+number names its source, and what a machine can't measure is listed as missing.
+[Profiling](skills/lean-perf/references/profiling.md) goes from a slow program
+to a faster one.
 
 To keep a result checkable, write it down as a claim. The example's
 [`claims.toml`](examples/silent-copy/claims.toml) says the first version is at
@@ -141,12 +143,12 @@ found about Lean, and leaves the search to it.
 - **Facts.** [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md): data
   behind pointers, hidden copies, abstractions the compiler leaves in, `Nat`
   arithmetic, and threads that write to what they only read.
-- **Tool.** `costs` shows where those five are in your code, `layout` what a
-  type takes in memory, `compare` whether a change helped, `survey` what a run spent and on what, `run` and `check` keep a published number from going stale.
+- **Tool.** `costs` shows where those are in your code, `layout` what a
+  type takes in memory, `compare` whether a change helped, `record` and `report` where the time went, `run` and `check` keep a published number from going stale.
 
 `costs` says where a cost is, not how much time it takes: most of what it lists
-won't matter in your program. To see where the time goes, use a profiler such
-as `perf` or [leanprof](https://github.com/lambdaclass/leanprof).
+won't matter in your program. `report` says that, and
+[leanprof](https://github.com/lambdaclass/leanprof) says why a value is copied.
 
 ## Why not ReBench or hyperfine?
 

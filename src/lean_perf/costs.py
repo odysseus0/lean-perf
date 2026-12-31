@@ -16,16 +16,20 @@ from pathlib import Path
 from lean_perf.ir import Function, Stmt, emit, find, parse, readable
 
 PAGE = "https://github.com/odysseus0/lean-perf/blob/main/skills/lean-perf/references/lean-costs.md"
+# Each is named after the functions of Lean's runtime that do it, such as `lean_copy_byte_array`,
+# and has a section of the page that says why it happens and what gets around it.
 SECTIONS = {
-    "copies": "whether-an-update-copies-is-invisible",
-    "data": "data-lives-behind-pointers",
-    "abstractions": "abstractions-cost-whatever-the-compiler-fails-to-remove",
+    "copy": "whether-an-update-copies-is-invisible",
+    "alloc": "data-lives-behind-pointers",
+    "box": "data-lives-behind-pointers",
+    "rc": "threads-write-to-data-they-only-read",
+    "mt": "threads-write-to-data-they-only-read",
+    "closure": "abstractions-cost-whatever-the-compiler-fails-to-remove",
     "nat": "the-default-number-type-is-not-a-machine-integer",
-    "threads": "threads-write-to-data-they-only-read",
 }
 COSTS = tuple(SECTIONS)
 LEGEND = f"""This says where a cost is, not how much time it takes.
-The word at the left of a line is a section of {PAGE}"""
+{PAGE} explains the word at the left of a line."""
 UPDATE = re.compile(
     r"^(Array\.(push|pop|set!?|uset|setIfInBounds|swap|swapIfInBounds)"
     r"|(Byte|Float)Array\.(push|set!?|uset\w*)"
@@ -39,7 +43,6 @@ NAT = re.compile(
 TASK = re.compile(r"^(Task|IO|BaseIO|EIO)\.(spawn|map|bind|asTask|mapTasks?|bindTask)\b")
 BOXED = {"u64": "UInt64", "usize": "USize", "float": "Float", "float32": "Float32"}
 WORD = re.compile(r"\"(?:[^\"\\]|\\.)*\"|\S+")
-TUPLES = {"Prod.mk", "MProd.mk", "PProd.mk"}
 CTOR = re.compile(r"^ctor_\d+[\d.]*\[(.*?)\]")
 
 
@@ -275,35 +278,32 @@ class Module:
         flow, s = self.flows[name], p.stmt
         for y in self._updated(s):
             if flow.constant(y):
-                yield Hit("abstractions", f"builds a new collection: {readable(s.head)}")
+                yield Hit("alloc", f"builds a new collection: {readable(s.head)}")
                 continue
             if held := self._holders(flow, p, y):
                 yield Hit(
-                    "copies",
+                    "copy",
                     f"{readable(s.head)} updates {flow.describe(y)} while {flow.describe(held[0])} "
                     "is still in use, so it copies",
                 )
         if s.op == "let":
             if s.head == "box" and flow.types.get(s.args[0]) in BOXED:
-                yield Hit("data", f"boxes a {BOXED[flow.types[s.args[0]]]}")
+                yield Hit("box", f"boxes a {BOXED[flow.types[s.args[0]]]}")
             if (m := CTOR.match(s.rhs)) and s.args:
                 when = " when it cannot reuse the old one" if p.shared_only else ""
-                cost = "abstractions" if m[1] in TUPLES else "data"
-                yield Hit(cost, f"allocates {m[1]}{when}")
+                yield Hit("alloc", f"allocates {m[1]}{when}")
             if s.head == "app":
-                yield Hit("abstractions", "calls a function it was passed")
+                yield Hit("closure", "calls a function it was passed")
             if s.head == "pap":
-                yield Hit("abstractions", f"builds a closure of {s.rhs.split(' ')[1]}")
+                yield Hit("closure", f"builds a closure of {s.rhs.split(' ')[1]}")
             if re.match(r"^(Array|ByteArray|FloatArray)\.(mkEmpty|replicate|emptyWith)", s.head):
-                yield Hit("abstractions", f"builds a new collection: {s.head}")
+                yield Hit("alloc", f"builds a new collection: {s.head}")
             if NAT.match(s.head):
                 yield Hit("nat", s.head)
         if s.op == "inc":
             for i, (v, t) in enumerate(flow.f.params):
                 if v in s.args and not t.startswith("@&") and self._passed_on(name, i, v):
-                    yield Hit(
-                        "threads", f"counts references to argument {i + 1}, which it only reads"
-                    )
+                    yield Hit("rc", f"counts references to argument {i + 1}, which it only reads")
 
     def _passed_on(self, name: str, i: int, var: str) -> bool:
         again = [p.stmt for p in self.flows[name].points if p.stmt.head == name]
@@ -322,7 +322,7 @@ class Module:
             found: Counter[Hit] = Counter()
             for p in flow.points:
                 if p.stmt.op == "let" and TASK.match(p.stmt.head):
-                    found[Hit("threads", f"hands values to another thread: {p.stmt.head}")] += 1
+                    found[Hit("mt", f"hands values to another thread: {p.stmt.head}")] += 1
                 repeated = where == "called in a loop" or (where and self.repeats(name, p))
                 if everything or repeated:
                     found.update(self.hits(name, p))

@@ -19,9 +19,9 @@ from lean_perf import (
     execute,
     idle,
     layout,
-    read,
     record,
-    repeats,
+    redundancy,
+    report,
     runner,
     summary,
     witnesses,
@@ -104,110 +104,39 @@ def cmd_compare(
     )
 
 
-SOURCE = "a file that `record` wrote, or a command to record now"
-Unit = Annotated[
-    str, Parameter(help="what the program prints a count of, as `items=12` or `12 items`")
-]
+File = Annotated[Path, Parameter(alias="-i", help="the file that `record` wrote")]
 
 
-Less = Annotated[
-    str, Parameter(name="--less", help="take away what this smaller run took, such as start-up")
-]
-
-
-def _find(source: str, without: str, unit: str) -> record.Recording:
-    r = record.find(_ctx.root, source, unit)
-    return read.less(r, record.find(_ctx.root, without, unit)) if without else r
-
-
-@app.command(name="record", group="Measure")
+@app.command(name="record", group="Profile")
 def cmd_record(
-    command: Annotated[str, Parameter(help="the compiled program with its input")],
+    *command: Annotated[str, Parameter(help="the program and its arguments, after `--`")],
+    output: Annotated[Path, Parameter(alias="-o", help="the file to write")] = record.FILE,
+) -> int:
+    """Run a program under `perf` and callgrind, and save what they saw, as `perf record` does."""
+    if not command:
+        raise SystemExit("error: name the program, as in `lean-perf record -- .lake/build/bin/app`")
+    p = record.record(list(command), _ctx.root)
+    (_ctx.root / output).write_text(p.model_dump_json(indent=1) + "\n")
+    print(f"{report.head(p)}\nwrote {output}")
+    return 0
+
+
+@app.command(name="report", group="Profile")
+def cmd_report(
     *,
-    output: Annotated[Path, Parameter(alias="-o", help="the file to write")] = Path(
-        "recording.json"
-    ),
-    unit: Unit = "",
+    input: File = record.FILE,
+    cost: Annotated[str, Parameter(help="only this cost, by function")] = "",
 ) -> int:
-    """Measure one command once, into a file that the tools below read."""
-    r = record.record(_ctx.root, [command], unit)[0]
-    (_ctx.root / output).write_text(r.model_dump_json(indent=1) + "\n")
-    print(f"{read.head(r)}\nwrote {output}")
+    """Show where the time went, by cost of Lean's runtime and by function."""
+    print(report.report(record.load(_ctx.root / input), cost))
     return 0
 
 
-@app.command(name="spend", group="Measure")
-def cmd_spend(
-    source: Annotated[str, Parameter(help=SOURCE)],
-    *,
-    cost: Annotated[str, Parameter(help="only this cost, and who asks for it")] = "",
-    without: Less = "",
-    unit: Unit = "",
-) -> int:
-    """Where the time goes: by cost of compiled Lean, and by function."""
-    print(read.spend(_find(source, without, unit), cost))
-    return 0
-
-
-@app.command(name="waits", group="Measure")
-def cmd_waits(
-    source: Annotated[str, Parameter(help=SOURCE)], *, without: Less = "", unit: Unit = ""
-) -> int:
-    """How the time compares with the least its instructions, misses and wrong guesses take."""
-    print(read.waits(_find(source, without, unit)))
-    return 0
-
-
-@app.command(name="growth", group="Measure")
-def cmd_growth(
-    small: Annotated[str, Parameter(help=SOURCE)],
-    large: Annotated[str, Parameter(help="the same for a larger input")],
-    *,
-    unit: Unit = "",
-) -> int:
-    """What is paid once and what each unit of input takes, from two sizes."""
-    print(read.growth(*(record.find(_ctx.root, s, unit) for s in (small, large))))
-    return 0
-
-
-@app.command(name="repeats", group="Measure")
-def cmd_repeats(source: Annotated[str, Parameter(help=SOURCE)], *, unit: Unit = "") -> int:
-    """How often hot functions get arguments they have just had."""
-    r = record.find(_ctx.root, source, unit)
-    print(repeats.show(r, repeats.look(_ctx.root, r)))
-    return 0
-
-
-@app.command(name="survey", group="Measure")
-def cmd_survey(
-    command: Annotated[str, Parameter(help="the compiled program with its input")],
-    small: Annotated[str, Parameter(help="the same with a smaller input, for `growth`")] = "",
-    *,
-    unit: Unit = "",
-    output: Annotated[Path, Parameter(alias="-o", help="the folder for the files")] = Path(
-        "survey"
-    ),
-) -> int:
-    """Run the tools of this group on one measurement, and print what each says."""
-    found = record.record(_ctx.root, [command, *([small] if small else [])], unit)
-    folder = _ctx.root / output
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, r in zip(("large", "small"), found, strict=False):
-        (folder / f"{name}.json").write_text(r.model_dump_json(indent=1) + "\n")
-    r = found[0]
-    looks = {
-        "spend": lambda: read.spend(r),
-        "waits": lambda: read.waits(read.less(r, found[1]) if small else r),
-    }
-    if small and unit:
-        looks["growth"] = lambda: read.growth(found[1], r)
-    looks["repeats"] = lambda: repeats.show(r, repeats.look(_ctx.root, r))
-    for name, look in looks.items():
-        try:
-            print(f"== {name}\n{look()}\n")
-        except SystemExit as e:
-            print(f"== {name}\n{e}\n")
-    print(f"wrote {output}/*.json")
+@app.command(name="redundancy", group="Profile")
+def cmd_redundancy(*, input: File = record.FILE) -> int:
+    """Show how often hot functions get arguments they have just had."""
+    p = record.load(_ctx.root / input)
+    print(redundancy.show(p, redundancy.look(p, _ctx.root)))
     return 0
 
 
@@ -272,8 +201,8 @@ def cmd_run(
     return 0
 
 
-@app.command(name="report", group="Time")
-def cmd_report(*experiments: str) -> int:
+@app.command(name="results", group="Time")
+def cmd_results(*experiments: str) -> int:
     """Print each Experiment's table from its newest Run."""
     spec = Experiments.load(_ctx.root / "experiments.toml")
     results = _ctx.root / "results" / _ctx.machine

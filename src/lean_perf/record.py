@@ -1,48 +1,42 @@
-"""What one command did, measured once and kept in a file that every other tool reads.
+"""Run a compiled Lean program under `perf` and callgrind, and join what they say.
 
-A Recording says how much of what was spent where. It judges nothing, and nothing in it
-depends on what the program is for. Callgrind gives exact instructions and calls, and
-simulated misses and wrong guesses; `perf` gives the time; the clock and the kernel give the whole.
+Like `perf record`, this only measures; `report` and `redundancy` read the file. `perf` gives
+the time and callgrind exact counts. What neither knows is Lean: most of its runtime is
+inlined, so its cost hides in the functions of the program. The debug information says which
+instruction came from which function of `lean.h`.
 """
 
 from __future__ import annotations
 
+import json
 import math
-import os
+import platform
 import re
-import secrets
-import shlex
 import shutil
 import subprocess
 import tempfile
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
-from lean_perf import profile
-from lean_perf.execute import measure
+from lean_perf import callgrind
+from lean_perf.callgrind import KERNEL, Address, Counts
 from lean_perf.ir import readable
-from lean_perf.parse import count
-from lean_perf.plan import orders
-from lean_perf.profile import KERNEL, Profile
-from lean_perf.stats import median
 
 HERE = Path(__file__).parent
-ROUNDS = 5
-# Seconds of a command to see in all, and the most runs to spend on that.
-ENOUGH = 0.3
-MOST = 60
-LONGEST = 240
+FILE = Path("lean-perf.json")
+HERTZ = 5000
+# A program too short to give this many samples is run again, up to MOST times.
+ENOUGH = 1500
+MOST = 100
+LONGEST = 600
 # Rows below this share of everything are added up under one name.
 SMALL = 1e-3
-REST = "(the rest)"
-# The C library's function has another name on every machine.
-MOVER = "memmove"
-
-SPREAD = 1.25
+REST = "[other]"
+# The processor's counters to use where the machine shows them; callgrind simulates both.
+EVENTS = ("branch-misses", "cache-misses")
 
 ASSERT = re.compile(rb"\x00(lean_is_(?:ctor|array|sarray|string|scalar|exclusive)\(\w+\))\x00")
 HELPERS = {
@@ -60,32 +54,28 @@ MOVES = re.compile(r"^_*(mem(cpy|move|set)|bzero)")
 LIBC = re.compile(r"/libc[.-][^/]*$")
 # A function of the program, in the names of the generated C.
 LEAN = re.compile(r"^(l|lp_[A-Za-z0-9]+)_")
-KINDS = {
-    "copies": COPY,
-    "threads": re.compile(
+# Each Cost, by the functions of Lean's runtime that it is named after.
+RUNTIME = {
+    "copy": COPY,
+    "mt": re.compile(
         r"^(lean_(inc_ref(_n)?_cold|mark_mt|is_mt|task_\w+|io_as_task\w*)|lean::mark_mt.*)$"
     ),
     "nat": re.compile(
         r"^(lean_(nat|int|big|cstr_to_nat)\w*|lean_u(int\d+|size)_(to|of)_(big_)?nat\w*"
         r"|lean_bool_to_nat|lean::mpz.*|.*(mpz|__gmp).*)$"
     ),
-    "abstractions": re.compile(
-        r"^(lean_apply_\w+|lean_closure\w*|lean_alloc_closure|(l|lp_[A-Za-z0-9]+)_(List|Std_(DHashMap_Internal|DTreeMap))_\w+"
-        r"|(l|lp_[A-Za-z0-9]+)_\w*(inst(Monad|Applicative|Functor)\w*___lam__\w+|___boxed))$"
-    ),
-    "data": re.compile(
-        r"^(lean_(alloc|free|del|dec|inc|box|unbox)_\w+|lean_(inc|dec|is_exclusive\w*|small_object\w*)"
+    "closure": re.compile(r"^(lean_apply_\w+|lean_closure\w*|lean_alloc_closure)$"),
+    "box": re.compile(r"^lean_(un)?box_(uint64|usize|float|float32|uint32)$"),
+    "alloc": re.compile(
+        r"^(lean_(alloc|free|del)_\w+|lean_small_object\w*|lean::lean_del\w*.*"
         r"|_?mi_.*|malloc|free|calloc|realloc|cfree|operator (new|delete).*|_Z(nw|dl)\w*)$"
     ),
+    "rc": re.compile(r"^lean_(inc|dec|is_exclusive)\w*$"),
 }
-ALLOCATE = re.compile(r"^lean_alloc_(small_object_core|object|small)$")
 DROP = "lean_dec_ref_cold"
 FREE = re.compile(r"^(mi_free\w*|(lean::)?lean_del_core.*|lean_free_\w+)$")
-COUNTING = re.compile(r"^lean_(inc|dec)(_ref\w*)?$")
 NAT_CALL = re.compile(r"\blean_(?:(?:nat|int)_(?!dec_ref)\w+|u(?:int\d+|size)_(?:to|of)_nat)\(")
-# Tagging, testing or untagging, and the operation itself: the least one takes.
-NAT_INSTRUCTIONS = 4
-# Between a cost and the reason for it: a Nat's tag is read by `lean_unbox` inside `lean_nat_add`.
+# Inside a cost these belong to it: `lean_nat_add` reads the tag of a Nat with `lean_unbox`.
 NEUTRAL = {"lean_unbox", "lean_box", "lean_is_scalar", "lean_ptr_tag", "lean_dec", "lean_inc"}
 
 
@@ -94,94 +84,73 @@ class _Model(BaseModel):
 
 
 class Row(_Model):
-    """What one function spent on one Cost, or on its own work when `cost` is empty.
+    """What one function spent itself on one Cost, or on its own work when `cost` is empty."""
 
-    `cost` is also `moves` for memory moved but not copied, as when an array grows, and
-    `kernel`. `samples` counts moments of time; the rest are counts of the whole run.
-    """
-
-    place: str
+    function: str
     cost: str
-    instructions: int = 0
-    misses: int = 0
-    guesses: int = 0
     samples: int = 0
+    instructions: int = 0
+    branch_misses: int = 0
+    cache_misses: int = 0
 
 
-class Event(_Model):
-    """How often `place` did one thing that belongs to a Cost, such as an allocation for `data`."""
-
-    place: str
-    cost: str
-    times: int
+class NatCount(_Model):
+    function: str
+    operations: int
 
 
-class Function(_Model):
-    """A function of the program that is called: `instructions` include what it calls."""
+class Call(_Model):
+    """A function of the program that is called; `inclusive` counts what it calls too."""
 
     symbol: str
     calls: int
-    instructions: int
+    inclusive: int
+    # Where it is called from, with how often.
     sites: list[tuple[int, int]]
 
 
-class Machine(_Model):
-    """Nanoseconds for one of each, when nothing waits for anything else but `dependent`."""
-
-    instruction: float
-    overlapped: float
-    dependent: float
-    mispredict: float
-
-
-class Recording(_Model):
-    command: str
-    unit: str = ""
-    units: int = 0
-    cpu: list[float]
-    memory: float
+class Profile(_Model):
+    command: list[str]
+    # Profiles of two machines are not comparable.
+    machine: str
+    # For each column of `rows`, and for `nat` and `topdown`, the tool that gave it and if it is exact.
+    sources: dict[str, str]
+    # What this machine could not tell, and why.
+    missing: dict[str, str]
+    seconds: float
     # What makes the numbers mean less than they seem to.
-    warnings: list[str] = []
+    warnings: list[str]
+    # Percentages by name, as `perf stat --topdown` gives them.
+    topdown: dict[str, float]
     rows: list[Row]
-    events: list[Event]
-    functions: list[Function]
-    # Wrong guesses as the processor counted them, where it lets us.
-    counted_guesses: int | None = None
-    machine: Machine | None = None
+    nat: list[NatCount]
+    calls: list[Call]
 
     @property
-    def seconds(self) -> float:
-        return median(self.cpu).median
-
-    def total(self, column: str) -> int:
-        return sum(getattr(r, column) for r in self.rows)
+    def instructions(self) -> int:
+        return sum(r.instructions for r in self.rows)
 
 
-def load(path: Path) -> Recording:
+def load(path: Path) -> Profile:
+    if not path.is_file():
+        raise error(f"no {path}: run `lean-perf record -- <program>` first")
     try:
-        return Recording.model_validate_json(path.read_text())
+        return Profile.model_validate_json(path.read_text())
     except ValidationError as e:
-        raise error(f"{path} is not a Recording: {e}") from None
-
-
-def find(root: Path, what: str, unit: str = "") -> Recording:
-    """The Recording in a file, or a new one of a command."""
-    if what.endswith(".json") and (root / what).is_file():
-        return load(root / what)
-    return record(root, [what], unit)[0]
+        raise error(f"{path} is not from this version of `lean-perf record`: {e}") from None
 
 
 @cache
-def _kind(chain: tuple[str, ...]) -> str | None:
-    """The Lean cost an instruction belongs to, from the functions it was inlined through."""
-    fallback = None
+def cost_of(chain: tuple[str, ...]) -> str:
+    """The Cost an instruction belongs to, from the functions it was inlined through."""
+    fallback = ""
     for name in chain:
-        kind = next((k for k, p in KINDS.items() if p.match(name)), None)
+        cost = next((k for k, p in RUNTIME.items() if p.match(name)), "")
         if name in NEUTRAL:
-            fallback = fallback or kind
+            fallback = fallback or ("rc" if name in ("lean_inc", "lean_dec") else "")
             continue
-        if kind:
-            return kind
+        if cost:
+            return cost
         if not name.startswith("lean_"):
             break
     return fallback
@@ -191,8 +160,8 @@ def error(message: str) -> SystemExit:
     return SystemExit(f"error: {message}")
 
 
-def program(command: str, root: Path) -> str:
-    word = shlex.split(command)[0]
+def program(command: list[str], root: Path) -> str:
+    word = command[0]
     path = root / word if "/" in word else Path(shutil.which(word) or word)
     if not path.is_file():
         raise error(f"no program {word}")
@@ -220,61 +189,54 @@ def _output(argv: list[str], root: Path, tool: str) -> str:
     return p.stdout
 
 
-def _units(text: str, unit: str, command: str) -> int:
-    n = count(text, unit)
-    if not n:
-        raise error(
-            f"`{command}` printed no count of {unit}. Make it print one, as `{unit}=123` or `123 {unit}`"
-        )
-    return n
-
-
-def _counted(command: str, root: Path, folder: Path, name: str) -> Profile:
-    out = folder / name
-    _output(
-        ["valgrind", "--tool=callgrind", "--dump-instr=yes", "--cache-sim=yes", "--branch-sim=yes",
-         "--LL=2097152,16,64", f"--callgrind-out-file={out}", *shlex.split(command)],
-        root, "valgrind",
-    )  # fmt: skip
-    return profile.callgrind(out.read_text(errors="replace"), program(command, root))
-
-
-def _sampled(command: str, root: Path, folder: Path, times: int) -> Counter[tuple[str, int]]:
-    """Moments of time over `times` runs, in one recording since starting `perf` is slow."""
-    data = str(folder / "perf")
+def _sampled(
+    command: list[str], root: Path, folder: Path, event: str = "cpu-clock"
+) -> tuple[Counter[Address], int]:
+    """At which addresses `event` was seen, sampled HERTZ times a second, and over how many runs."""
+    data = str(folder / "perf.data")
+    # One recording of many runs, since starting `perf` takes longer than a short program.
     again = 'n=$1; shift; while [ $n -gt 0 ]; do "$@" >/dev/null || exit; n=$((n-1)); done'
-    argv = ["sh", "-c", again, "sh", str(times), *shlex.split(command)]
-    _output(["perf", "record", "-e", "cpu-clock", "-F", "5000", "-o", data, *argv], root, "perf")
     only = Path(program(command, root)).name[:15]  # the kernel keeps no more of a name
-    fields = ["-F", "ip,sym,dso,dsoff", "--comm", only]
-    return profile.samples(_output(["perf", "script", "-i", data, *fields], root, "perf"))
+
+    def sample(runs: int) -> Counter[Address]:
+        argv = ["sh", "-c", again, "sh", str(runs), *command]
+        rate = ["-e", event, "-F", str(HERTZ)]
+        _output(["perf", "record", *rate, "-o", data, "--", *argv], root, "perf")
+        fields = ["-F", "ip,sym,dso,dsoff", "--comm", only]
+        return callgrind.samples(_output(["perf", "script", "-i", data, *fields], root, "perf"))
+
+    once = sample(1)
+    runs = min(math.ceil(ENOUGH / max(once.total(), 1)), MOST)
+    return (once, 1) if runs == 1 else (sample(runs), runs)
 
 
-def _guessed(command: str, root: Path) -> int | None:
-    """Wrong guesses as the processor counts them. Most virtual machines hide the counter."""
-    p = subprocess.run(
-        ["perf", "stat", "-x", ",", "-e", "branch-misses:u", *shlex.split(command)],
-        cwd=root, capture_output=True, text=True, errors="replace", timeout=LONGEST,
-    )  # fmt: skip
-    # A processor with two kinds of core prints a line for each.
-    lines = [line.split(",") for line in p.stderr.splitlines() if "branch-misses" in line]
-    counts = [int(fields[0]) for fields in lines if fields[0].isdigit()]
-    return sum(counts) if p.returncode == 0 and counts else None
+def _stat(command: list[str], root: Path, *options: str) -> dict[str, float]:
+    """What `perf stat` counts, by event or metric, without what the machine doesn't support."""
+    argv = ["perf", "stat", "-j", *options, "--", *command]
+    p = subprocess.run(argv, cwd=root, capture_output=True, text=True, errors="replace")
+    out: dict[str, float] = {}
+    for line in p.stderr.splitlines() if p.returncode == 0 else []:
+        if not line.startswith("{"):
+            continue
+        said = json.loads(line)
+        for value, name in (("counter-value", "event"), ("metric-value", "metric-unit")):
+            try:
+                out[str(said[name]).strip()] = float(said[value])
+            except KeyError, ValueError:
+                continue
+    return out
 
 
-def _machine(memory: float, folder: Path) -> Machine | None:
-    compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
-    if not compiler:
-        return None
-    program = str(folder / "machine")
-    _output([compiler, "-O2", "-o", program, str(HERE / "machine.c")], folder, "the C compiler")
-    said = dict(
-        p.split("=") for p in _output([program, str(int(memory))], folder, "machine.c").split()
-    )
-    return Machine.model_validate({k: float(said[k]) for k in Machine.model_fields})
+def _counted(command: list[str], root: Path, folder: Path, simulate: bool) -> Counts:
+    out = folder / "callgrind.out"
+    tool = ["valgrind", "--tool=callgrind", "--dump-instr=yes", f"--callgrind-out-file={out}"]
+    if simulate:
+        tool += ["--branch-sim=yes", "--cache-sim=yes", "--LL=2097152,16,64"]
+    _output([*tool, *command], root, "valgrind")
+    return callgrind.parse(out.read_text(errors="replace"), program(command, root))
 
 
-def _circles(p: Profile) -> dict[str, str]:
+def _circles(p: Counts) -> dict[str, str]:
     """For each function one that stands for its circle, those that call each other in turn."""
     nexts: dict[str, list[str]] = {}
     for caller, callee in p.calls:
@@ -311,7 +273,7 @@ def _circles(p: Profile) -> dict[str, str]:
     return out
 
 
-def _functions(p: Profile) -> list[Function]:
+def _calls(p: Counts) -> list[Call]:
     """The program's functions that are called and hold at least 1% of the instructions."""
     inside: Counter[str] = Counter()
     calls: Counter[str] = Counter()
@@ -332,9 +294,9 @@ def _functions(p: Profile) -> list[Function]:
         if alone[circle.get(f, f)] > 1:
             inside[f] += n
     return [
-        Function(symbol=f, calls=calls[f], instructions=n, sites=p.sites[f].most_common(8))
+        Call(symbol=f, calls=calls[f], inclusive=n, sites=p.sites[f].most_common(8))
         for f, n in inside.most_common()
-        if LEAN.match(f) and 100 * n >= p.totals["Ir"]
+        if LEAN.match(f) and 100 * n >= p.total
     ]
 
 
@@ -365,12 +327,11 @@ def shown(symbol: str) -> str:
 
 
 class _Reader:
-    """Names the cost and the function of every address of a profile."""
+    """Names the Cost and the function of every address."""
 
-    def __init__(self, p: Profile, extra: Counter[tuple[str, int]]) -> None:
+    def __init__(self, p: Counts, places: dict[int, callgrind.Place]) -> None:
         self.p = p
-        addresses = sorted({a for ob, a in [*p.at, *extra] if ob == p.program})
-        self.places = profile.places(p.program, addresses)
+        self.places = places
 
     def chain(self, key: tuple[str, int]) -> tuple[str, ...]:
         symbol = self.p.function.get(key, "")
@@ -383,7 +344,7 @@ class _Reader:
         """The function of the program that the code was written in, or the symbol it is in."""
         return next((n for n in chain if LEAN.match(n)), chain[-1])
 
-    def nat_operations(self) -> Counter[str]:
+    def nat(self) -> list[NatCount]:
         """How often the generated C asks for a Nat or Int operation, by the function that asks.
 
         The C compiler mixes such an operation with the code around it, so its
@@ -404,155 +365,117 @@ class _Reader:
                 text[source] = path.read_text(errors="replace").splitlines() if known else []
             if number and number <= len(text[source]):
                 out[function] += n * len(NAT_CALL.findall(text[source][number - 1]))
-        return out
+        merged: Counter[str] = Counter()
+        for f, n in out.items():
+            merged[REST if n < 0.01 * out.total() else shown(f)] += n
+        return [NatCount(function=f, operations=n) for f, n in merged.most_common() if n]
 
-    def copied(self) -> float:
-        """The part of all memory moves that copy a whole Lean object."""
+    def rows(self, columns: dict[str, Counter[Address]]) -> list[Row]:
+        """Each column says how much of one thing was seen at an address."""
+        # The C library's memmove copies Lean objects, and also moves an array that grows.
         moves = Counter[bool]()
         for (caller, callee), n in self.p.inside.items():
             if MOVES.match(callee):
                 moves[bool(COPY.match(caller))] += n
-        return moves[True] / max(moves.total(), 1)
-
-    def rows(self, samples: Counter[tuple[str, int]]) -> list[Row]:
-        columns = {
-            "instructions": self.p.at,
-            "misses": self.p.missed,
-            "guesses": self.p.wrong,
-            "samples": samples,
-        }
-        copied = self.copied()
-        drops = sum(n for (_, callee), n in self.p.calls.items() if callee == DROP)
-        shared = 2 * _atomic(self.p) > drops
+        copied = moves[True] / max(moves.total(), 1)
+        shared = _mostly_shared(self.p)
         spent: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
         for column, weights in columns.items():
             for key, n in weights.items():
                 chain = self.chain(key)
-                symbol, host = chain[-1], self.host(chain)
                 if key[0] == KERNEL:
-                    spent["the kernel", "kernel"][column] += n
-                elif MOVES.match(symbol) or (not symbol and LIBC.search(key[0])):
-                    spent[MOVER, "copies"][column] += round(n * copied)
-                    spent[MOVER, "moves"][column] += n - round(n * copied)
+                    spent[KERNEL, ""][column] += n
+                elif MOVES.match(chain[-1]) or (not chain[-1] and LIBC.search(key[0])):
+                    spent["memmove", "copy"][column] += round(n * copied)
+                    spent["memmove", ""][column] += n - round(n * copied)
                 else:
-                    kind = _kind(chain) or ""
-                    if shared and kind == "data" and any(COUNTING.match(name) for name in chain):
-                        kind = "threads"
-                    spent[host, kind][column] += n
+                    cost = cost_of(chain)
+                    if cost == "rc" and shared:
+                        cost = "mt"
+                    spent[self.host(chain), cost][column] += n
         totals = {c: max(sum(w.values()), 1) for c, w in columns.items()}
         out: dict[tuple[str, str], Counter[str]] = defaultdict(Counter)
-        for (place, cost), amounts in spent.items():
+        for (function, cost), amounts in spent.items():
             small = all(n < SMALL * totals[c] for c, n in amounts.items())
-            out[REST if small else shown(place), cost].update(amounts)
-        return [Row(place=place, cost=cost, **n) for (place, cost), n in sorted(out.items())]
-
-    def events(self) -> list[Event]:
-        """Exact counts of calls, and for `nat` of lines of the generated C."""
-        found: dict[str, Counter[str]] = defaultdict(Counter)
-        for (caller, callee), n in self.p.calls.items():
-            if ALLOCATE.match(callee) and not caller.startswith("lean_alloc"):
-                found["data"][caller] += n
-            if COPY.match(callee) and not COPY.match(caller):
-                found["copies"][caller] += n
-            if callee.startswith("lean_apply_") and not caller.startswith("lean_apply_"):
-                found["abstractions"][caller] += n
-        found["nat"] = self.nat_operations()
-        found["threads"][""] = _atomic(self.p)
-        out: list[Event] = []
-        for cost, places in sorted(found.items()):
-            merged: Counter[str] = Counter()
-            for place, n in places.items():
-                merged[REST if n < 0.01 * places.total() else shown(place)] += n
-            out += [Event(place=f, cost=cost, times=n) for f, n in merged.most_common() if n]
-        return out
+            out[REST if small else shown(function), cost].update(amounts)
+        return [Row(function=f, cost=c, **n) for (f, c), n in sorted(out.items())]
 
 
-def _atomic(p: Profile) -> int:
-    """References dropped on objects that several threads share.
+def _mostly_shared(p: Counts) -> bool:
+    """Are most references that go through `lean_dec_ref_cold` to objects that threads share?
 
-    `lean_dec_ref_cold` is called for the last reference, and then frees the
-    object, and for any reference to a shared one, and then counts atomically.
+    It is called for the last reference, and then frees the object, and for any
+    reference to a shared one, and then counts atomically.
     """
     drops = sum(n for (_, callee), n in p.calls.items() if callee == DROP)
     freed = sum(
         n for (caller, callee), n in p.calls.items() if caller == DROP and FREE.match(callee)
     )
-    return max(drops - freed, 0)
+    return 2 * (drops - freed) > drops
 
 
-def _timed(root: Path, commands: list[str], unit: str) -> dict[str, tuple[list[float], float, int]]:
-    """Every command ROUNDS times or more, in random alternation, until even a short one adds up."""
-    cpu: dict[str, list[float]] = {c: [] for c in commands}
-    units: dict[str, set[int]] = {c: set() for c in commands}
-    memory: dict[str, float] = {}
-    for done, order in enumerate(orders(commands, MOST, secrets.randbits(32))):
-        for c in order:
-            if done >= ROUNDS and sum(cpu[c]) >= ENOUGH:
-                continue
-            m = measure(shlex.split(c), cwd=root, env=dict(os.environ), timeout=LONGEST)
-            if m.exitcode != 0:
-                raise error(f"`{c}` exited with {m.exitcode}\n{m.stderr[-1000:]}")
-            cpu[c].append(m.cputime)
-            memory[c] = max(m.memory, memory.get(c, 0))
-            units[c].add(_units(m.stdout, unit, c) if unit else 0)
-    for c, seen in units.items():
-        if len(seen) > 1:
-            raise error(f"`{c}` prints another count of {unit} each time")
-    return {c: (cpu[c], memory[c], units[c].pop()) for c in commands}
-
-
-def record(root: Path, commands: list[str], unit: str = "") -> list[Recording]:
-    """Time the commands in turn, then count them at the same time, which timing can't share."""
-    for tool in ("valgrind", "perf", "llvm-symbolizer"):
+def record(command: list[str], root: Path) -> Profile:
+    for tool in ("perf", "valgrind", "llvm-symbolizer", "nm"):
         if not shutil.which(tool):
             raise error(f"this needs {tool}; the flake of lean-perf brings every tool")
-    programs = {c: program(c, root) for c in commands}
-    timed = _timed(root, commands, unit)
+    path = program(command, root)
+    sources = {
+        "samples": f"perf, time sampled at {HERTZ} Hz",
+        "instructions": "callgrind, exact",
+        "nat": "callgrind, exact, by line of the generated C",
+    }
+    missing: dict[str, str] = {}
     with tempfile.TemporaryDirectory() as tmp:
-        folder = Path(tmp)
-        samples = {}
-        for c in commands:
-            times = math.ceil(ENOUGH / max(median(timed[c][0]).median, 1e-3))
-            samples[c] = _sampled(c, root, folder, min(times, MOST))
-        guessed = {c: _guessed(c, root) for c in commands}
-        machines = {c: _machine(timed[c][1], folder) for c in commands}
-        with ThreadPoolExecutor(min(len(commands), os.cpu_count() or 1)) as pool:
-            counts = pool.map(
-                lambda i: _counted(commands[i], root, folder, f"counts{i}"), range(len(commands))
-            )
-            profiles = dict(zip(commands, counts, strict=True))
+        samples, runs = _sampled(command, root, Path(tmp))
+        counters = _stat(command, root, "-e", ",".join(EVENTS))
+        there = [e for e in EVENTS if any(name.startswith(e) for name in counters)]
+        columns = {e.replace("-", "_"): _sampled(command, root, Path(tmp), e)[0] for e in there}
+        p = _counted(command, root, Path(tmp), simulate=len(there) < len(EVENTS))
+    for event in EVENTS:
+        column = event.replace("-", "_")
+        if event in there:
+            sources[column] = "perf, the processor's counter, sampled"
+        else:
+            sources[column] = "callgrind, simulated"
+            missing[event] = "this machine hides the processor's counter"
+            columns[column] = getattr(p, column)
+    topdown = _stat(command, root, "--topdown")
+    if topdown:
+        sources["topdown"] = "perf stat --topdown"
+    else:
+        missing["topdown"] = "perf stat --topdown does not work on this machine"
+    columns |= {"samples": samples, "instructions": p.at}
+    addresses = {a for found in columns.values() for ob, a in found if ob == path}
+    places = callgrind.places(path, sorted(addresses))
+    reader = _Reader(p, places)
+    return Profile(
+        command=command, machine=_machine(), sources=sources, missing=missing,
+        seconds=samples.total() / HERTZ / runs, warnings=_warnings(path, root, p, places),
+        topdown=topdown, rows=reader.rows(columns), nat=reader.nat(), calls=_calls(p),
+    )  # fmt: skip
+
+
+def _machine() -> str:
+    info = Path("/proc/cpuinfo")
+    text = info.read_text() if info.exists() else ""
+    model = re.search(r"^model name\s*: (.*)$", text, re.MULTILINE)
+    return model[1] if model else platform.machine()
+
+
+def _warnings(path: str, root: Path, p: Counts, places: dict[int, callgrind.Place]) -> list[str]:
     out = []
-    for c in commands:
-        p, (cpu, memory, units) = profiles[c], timed[c]
-        reader = _Reader(p, samples[c])
-        out.append(
-            Recording(
-                command=c, unit=unit, units=units, cpu=cpu, memory=memory,
-                warnings=_warnings(programs[c], root, reader, cpu), rows=reader.rows(samples[c]),
-                events=reader.events(), functions=_functions(p),
-                counted_guesses=guessed[c], machine=machines[c],
-            )
-        )  # fmt: skip
-    return out
-
-
-def _warnings(path: str, root: Path, reader: _Reader, cpu: list[float]) -> list[str]:
-    p, out = reader.p, []
-    if asserts := _asserts(path):
+    if asserts := sorted({m.decode() for m in ASSERT.findall(Path(path).read_bytes())}):
         out.append(
             f"Lean's assertions are on ({asserts[0]}): compile with -O3 -DNDEBUG, as Lake does"
         )
-    if helpers := _unoptimized(path, root):
+    if helpers := sorted(HELPERS & symbols(path, root).keys()):
         out.append(f"the C compiler did not optimize: {', '.join(helpers)} are still functions")
     interpreted = sum(n for key, n in p.at.items() if INTERPRETER.search(p.function[key]))
-    if interpreted > 0.01 * p.totals["Ir"]:
+    if (share := interpreted / max(p.total, 1)) > 0.01:
+        out.append(f"{share:.0%} of the instructions run in Lean's interpreter")
+    if not any(len(place.chain) > 1 for place in places.values()):
         out.append(
-            f"{interpreted / p.totals['Ir']:.0%} of the instructions run in Lean's interpreter"
+            "no debug information, so inlined runtime code counts as its caller's own work and Nat "
+            'operations are not counted. Build with moreLeancArgs = ["-g"], which changes no instruction'
         )
-    if not any(len(place.chain) > 1 for place in reader.places.values()):
-        out.append("no debug information: inlined code counts as its caller's own work, and Nat operations "
-                   'are not counted. Build with moreLeancArgs = ["-g"], which changes no instruction')  # fmt: skip
-    ordered = sorted(cpu)
-    if (slow := ordered[4 * len(cpu) // 5 - 1]) > SPREAD * ordered[0]:
-        out.append(f"noisy machine: runs took {ordered[0]:.3g} to {slow:.3g} s")
     return out

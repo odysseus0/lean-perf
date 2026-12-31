@@ -3,12 +3,16 @@
 The terms of the `lean-perf` tool, its files and its skill.
 
 **Cost**:
-One of the five ways compiled Lean is slower than its source suggests, each a section of [lean-costs.md](../skills/lean-perf/references/lean-costs.md) and a word in the output of `lean-perf costs`: `copies`, `data`, `abstractions`, `nat`, `threads`.
+Work that Lean's runtime does and the source doesn't show, named after the runtime functions that do it: `copy`, `alloc`, `box`, `rc`, `mt`, `closure`, `nat`. `lean-perf costs` finds them in compiled code, `lean-perf report` in a Profile, and [lean-costs.md](../skills/lean-perf/references/lean-costs.md) explains them.
 _Avoid_: Issue, smell, bug, violation
 
-**Recording**:
-What `lean-perf record` measured of one command, in counts and seconds, by function and Cost (a JSON file). `spend`, `waits`, `growth` and `repeats` read it. It judges nothing and says nothing of what the program is for.
-_Avoid_: Audit, evidence, verdict, profile
+**Profile**:
+What `lean-perf record` saw of one run (`lean-perf.json`): time, instructions and misses by function and Cost, and the source of each. Used as in `perf` and [gprof](https://sourceware.org/binutils/docs/gprof/Flat-Profile.html), as are self, inclusive, branch miss and cache miss.
+_Avoid_: Recording, audit, survey, verdict
+
+**Redundancy**:
+Calls that get arguments the function has just had (`lean-perf redundancy`). The method is [value profiling](https://prg.is.titech.ac.jp/papers/pdf/wnasc2004.pdf), on the content of Lean objects.
+_Avoid_: Repeats, duplicates
 
 **Experiment**:
 A controlled comparison in `experiments.toml`: its variants (program, arguments, named factors), the counts that prove they did the same work, and the hardware events to read.

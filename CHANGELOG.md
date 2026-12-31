@@ -6,14 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `lean-perf record` measures a compiled program once, and `spend`, `waits`,
-  `growth` and `repeats` each answer one question from that file: where the time goes, how
-  much of it is waiting, what each unit of input takes, and whether work is
-  done twice. `survey` runs them together. They report and don't judge.
-  [Measuring](skills/lean-perf/references/measuring.md) says how to use them.
+- `lean-perf record` and `lean-perf report` work like `perf record` and `perf
+  report` and tell the costs of Lean's runtime apart from the program's own
+  code. `lean-perf redundancy` shows which hot functions get arguments they have just
+  had. Each number names its source, and what the machine can't measure is listed.
+  [Profiling](skills/lean-perf/references/profiling.md) says how to use them.
 - [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md), with the sizes
   measured in the case study.
-- `lean-perf costs <Module>` lists, function by function, where five costs of
+- `lean-perf costs <Module>` lists, function by function, where the costs of
   compiled Lean appear in the compiler's output, and prints a function's IR.
 - `lean-perf layout <Module> "<Type>"` prints how a type is stored: the place
   of each field, the pointers to its data, and the heap objects and bytes of a
@@ -51,6 +51,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `lean-perf run --unisolated` records the machine's load and measures anyway.
   It used to wait up to 10 minutes a round for an idle machine, which a laptop
   or a coding agent's own VM may never be.
+
+- The costs are named after Lean's runtime: `copy`, `alloc`, `box`, `rc`, `mt`,
+  `closure` and `nat`, in place of `copies`, `data`, `abstractions`, `threads`
+  and `nat`.
+- `lean-perf report`, which printed an Experiment's table, is now `lean-perf
+  results`.
 
 ### Fixed
 

@@ -41,10 +41,10 @@ same number.
    the tool that starts it. Peak memory too small to see is shown as *at
    most*, and is missing from a Run.
 
-10. **Recordings.** The rows of a Recording add up to all that was counted, and
-   the tools that read it report without judging: they exit 0 whatever they
-   find, and each says what it can't see
-   ([`tests/test_measure.py`](../tests/test_measure.py)).
+10. **Profiles.** The rows of a Profile add up to all that was recorded. Every
+   column names its source, a simulated one is marked wherever it is shown, and
+   what the machine could not measure is listed. `report` and `redundancy` never
+   say that a program is good or bad ([`tests/test_profile.py`](../tests/test_profile.py)).
 
 One FAIL makes `check` exit 1.
 
@@ -64,35 +64,38 @@ One FAIL makes `check` exit 1.
 To check the suite itself, break the code on purpose for one property and see
 its test fail.
 
-## `record` measures once, small tools ask
+## `record` and `report` are `perf` for Lean
 
-An earlier version, `audit`, joined all of this into one answer: optimized, not
-optimized or undecided. We took that out on 2026-12-31. Whether a program is
-optimized depends on what it is for and on designs nobody has tried, so no fixed
-set of checks and limits fits every program, and a pass would claim more than
-anyone can know.
+The reader is someone, often a model, who has a slow Lean program and needs to
+find what to change, change it, and confirm that it helped. So the shape and the words
+are those of [`perf`](https://man7.org/linux/man-pages/man1/perf-record.1.html):
+`record` measures once, readers ask. We add only what knows Lean, and
+leave the rest to tools that exist.
 
-- **`record`** runs the program under callgrind for exact counts and perf for time,
-  and writes a Recording. That is the slow part, so it is done once.
-- **`spend`, `waits`, `growth` and `repeats`** each answer one question from it. They
-  hold no limits: they print numbers, largest first. `repeats` runs the program
-  again under gdb, to read the arguments of the hot functions.
-- **`--less`** takes a smaller run away from a larger one. The result is a Recording too,
-  so every question can be asked of the work without start-up.
-- **`survey`** runs them together and adds nothing.
+| Question | Who answers it |
+|---|---|
+| How much time do Lean's costs take, where they are inlined? | `report`. `perf` and `leanprof sample` go by function, so they charge it to the caller |
+| How much `Nat` arithmetic is there? | `report`. leanprof counts only what goes to big numbers |
+| Does a function get equal Lean objects again? | `redundancy`. We found no tool that reads them |
+| Which line copies or allocates, and why? | [leanprof](https://github.com/lambdaclass/leanprof), exactly |
+| What is the processor waiting for? | `perf stat --topdown`; `record` keeps its answer |
+| Did a change help? | `compare` |
 
-A new question is a new reader of the file, or `jq`. A floor is a program, so
-`compare` measures it.
+Checked against leanprof `fbf425d` in December 2026.
 
-**Why not leanprof alone.** We ran
-[leanprof](https://github.com/lambdaclass/leanprof) (`fbf425d`) on the planted
-programs of [`Waste.lean`](../tests/lean/Waste.lean) on 2026-12-30. It counts
-copies, allocations, closure calls and atomic reference counts exactly, with
-the line and often the reason, so `spend` sends the reader there for the cause.
-It doesn't show `Nat` arithmetic, repeated work, work that grows with the input,
-wrong guesses, or reads that wait for each other. `spend` takes its own counts of
-the other costs since they fall out of the run it needs anyway, on the
-program as shipped; leanprof measures an instrumented build.
+Earlier versions had `audit`, which said if a program was optimized, and then
+`waits`, `growth` and `survey`. The first claimed more than anyone can know. The others
+did what general tools do.
+
+**Sources.** `record` asks `perf stat` what the machine counts. Where branch and cache misses
+are counted, it samples them. Where they are hidden, as on most cloud machines, callgrind
+simulates them, which doubles the time it needs. The Profile says which. Nobody
+has yet run the counted path on a real machine with counters; the tests use
+stand-ins for it.
+
+**Departures from `perf`.** The file is JSON, so that `jq` can read it. A short
+program is run many times, since one run gives too few samples. The
+default file is `lean-perf.json`, to keep `perf.data` free.
 
 **How a cost is found.**
 
@@ -104,10 +107,10 @@ program as shipped; leanprof measures an instrumented build.
   generated C that asks for a `Nat` operation ran. In one program the marks
   showed 11% of the instructions where the real share was over half.
 - A reference dropped by `lean_dec_ref_cold` that frees nothing was on an
-  object shared between threads, and its count is atomic. One drop can free
-  many objects, so the count can be too low.
+  object shared between threads, and its count is atomic. When
+  most drops are like that, reference counts go to `mt`.
 - Functions that call each other in a circle each hold nearly all of the
-  circle's work in callgrind's count. `functions` counts for such a function
+  circle's work in callgrind's count. `calls` counts for such a function
   what it does itself and what it calls outside the circle.
 
 ## `costs` reads the compiler's IR
@@ -121,7 +124,7 @@ An update copies when something else still holds the object. `costs` follows
 the IR's jumps and reports an update when the object, or a record it was read
 out of, is named again on some path after the update. It says "copies" only
 for that case, and follows updates through the module's own functions but not
-into other modules. The other four costs are single instructions.
+into other modules. The other costs are single instructions.
 
 By default it lists what a loop repeats: functions on a call cycle, and what
 they call. Lean compiles a loop to a recursive function, so that finds the
