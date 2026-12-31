@@ -15,11 +15,12 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-POSITION = re.compile(r"^(0x[0-9a-f]+|[+-]\d+|\*) (?:\+|-)?(?:\d+|\*)(?: (.*))?$")
 NAMED = re.compile(r"^(c?(?:ob|fn|fi|fl|fe))=\((\d+)\)(?: (.*))?$")
 SEGMENT = re.compile(r"LOAD\s+(0x\S+)\s+(0x\S+)\s+0x\S+\s+(0x\S+)")
 SAMPLE = re.compile(r"^\s*(?:[0-9a-f]+)\s+(.*?)\s+\((.*?)(?:\+0x([0-9a-f]+))?\)$")
 KERNEL = "[kernel]"
+# How a line of counts starts: with an address, a step from the last one, or the same one.
+POSITION = "0+-*"
 EVENTS = ("Ir", "DLmr", "Bcm")
 
 
@@ -51,33 +52,21 @@ def callgrind(text: str, program: str) -> Profile:
     out = Profile(program, {}, defaultdict(int), {}, Counter(), Counter(), defaultdict(Counter))
     totals: Counter[str] = Counter()
     address, calling = 0, 0
+    caller = callee = ""
     for line in text.splitlines():
-        if m := NAMED.match(line):
-            kind, number, name = m.groups()
-            table = kind[-2:] if kind[-2:] in ("ob", "fn") else "file"
-            if name is not None:
-                names[table, number] = name
-            if kind in now:
-                now[kind] = names[table, number]
-        elif line.startswith("calls="):
-            calling = int(line[6:].split(" ")[0])
-        elif line.startswith("events:"):
-            order = line.split()[1:]
-        elif m := POSITION.match(line):
-            where = m[1]
-            if where.startswith("0x"):
+        if line[:1] in POSITION and line:
+            where, _, *numbers = line.split()
+            if where[0] == "0":
                 address = int(where, 16)
             elif where != "*":
                 address += int(where)
-            costs = [int(c) for c in (m[2] or "").split()]
+            costs = [int(c) for c in numbers]
             if calling:
-                caller, callee = plain(now["fn"]), plain(now["cfn"])
                 out.calls[caller, callee] += calling
                 out.inside[caller, callee] += costs[0] if costs else 0
                 if now["ob"] == program:
                     out.sites[callee][address] += calling
                 calling = 0
-                now["cob"] = ""
                 continue
             key = (now["ob"], address)
             for event, cost in zip(order, costs, strict=False):
@@ -85,7 +74,19 @@ def callgrind(text: str, program: str) -> Profile:
                 if event == "Bcm" and cost:
                     out.wrong[key] += cost
             out.at[key] += costs[0] if costs else 0
-            out.function[key] = plain(now["fn"])
+            out.function[key] = caller
+        elif m := NAMED.match(line):
+            kind, number, name = m.groups()
+            table = kind[-2:] if kind[-2:] in ("ob", "fn") else "file"
+            if name is not None:
+                names[table, number] = name
+            if kind in now:
+                now[kind] = names[table, number]
+                caller, callee = plain(now["fn"]), plain(now["cfn"])
+        elif line.startswith("calls="):
+            calling = int(line[6:].split(" ")[0])
+        elif line.startswith("events:"):
+            order = line.split()[1:]
     out.totals = {e: totals[e] for e in EVENTS}
     return out
 
@@ -106,7 +107,9 @@ def samples(perf_script: str) -> Counter[tuple[str, int]]:
         if path.startswith("["):
             out[KERNEL, 0] += 1
             continue
-        for start, address, size in segments.setdefault(path, _segments(path)):
+        if path not in segments:
+            segments[path] = _segments(path)
+        for start, address, size in segments[path]:
             if start <= offset < start + size:
                 offset += address - start
                 break

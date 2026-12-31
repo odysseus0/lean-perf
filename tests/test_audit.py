@@ -1,6 +1,7 @@
 """Known answers: tests/lean/Waste.lean holds ordinary loops, each with one planted waste, and a
 twin without it. tests/lean/audits has the template and the recorded evidence of each."""
 
+from collections import Counter
 from pathlib import Path
 
 import pytest
@@ -196,6 +197,43 @@ def test_an_instruction_belongs_to_the_cost_it_was_inlined_from(
     chain: tuple[str, ...], kind: str | None
 ):
     assert audit._kind(chain) == kind
+
+
+def test_work_in_a_circle_of_calls_is_counted_once():
+    """Callgrind gives each call in a circle nearly all of it: 90% here for `any` and its closure."""
+    calls = {
+        ("main", "l_any"): 1,
+        ("l_any", "lean_apply_1"): 5000,
+        ("lean_apply_1", "l_body"): 5000,
+        ("l_body", "l_any"): 5000,
+        ("l_body", "l_score"): 5000,
+        ("main", "l_once"): 5000,
+    }
+    inside = dict.fromkeys(calls, 900) | {("l_body", "l_score"): 700, ("main", "l_once"): 100}
+    own = {"main": 0, "l_any": 60, "lean_apply_1": 70, "l_body": 70, "l_score": 700, "l_once": 100}
+    p = profile.Profile(
+        "app",
+        {"Ir": 1000},
+        {("app", i): n for i, n in enumerate(own.values())},
+        {("app", i): f for i, f in enumerate(own)},
+        Counter(calls),
+        Counter(inside),
+        {},
+    )
+    assert audit._hot_functions(p) == {"l_body": 0.77, "l_score": 0.7, "l_once": 0.1, "l_any": 0.06}
+
+
+@given(st.sets(st.tuples(st.sampled_from("abcdef"), st.sampled_from("abcdef"))))
+def test_a_circle_is_whoever_reaches_each_other(calls: set[tuple[str, str]]):
+    p = profile.Profile("app", {}, {}, {}, Counter(dict.fromkeys(calls, 1)), Counter(), {})
+    circle = audit._circles(p)
+    reach = {f: {f} for f in circle}
+    for _ in circle:
+        for a, b in calls:
+            reach[a] |= reach[b]
+    for a in circle:
+        for b in circle:
+            assert (circle[a] == circle[b]) == (a in reach[b] and b in reach[a])
 
 
 def test_callgrind_output_is_read_by_address():

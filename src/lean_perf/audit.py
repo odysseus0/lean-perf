@@ -22,6 +22,7 @@ from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from functools import cache
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -215,6 +216,7 @@ class Finding:
     text: str
 
 
+@cache
 def _kind(chain: tuple[str, ...]) -> str | None:
     """The Lean cost an instruction belongs to, from the functions it was inlined through."""
     fallback = None
@@ -329,17 +331,68 @@ def _machine(memory: float, folder: Path) -> Machine | None:
     return Machine.model_validate({k: float(said[k]) for k in Machine.model_fields})
 
 
+def _circles(p: Profile) -> dict[str, str]:
+    """For each function one that stands for its circle, those that call each other in turn."""
+    nexts: dict[str, list[str]] = {}
+    for caller, callee in p.calls:
+        nexts.setdefault(caller, []).append(callee)
+        nexts.setdefault(callee, [])
+    # Tarjan's algorithm, without recursion: a chain of calls can be long.
+    order: dict[str, int] = {}
+    low: dict[str, int] = {}
+    out: dict[str, str] = {}
+    stack: list[str] = []
+    for root in nexts:
+        if root in order:
+            continue
+        order[root] = low[root] = len(order)
+        stack.append(root)
+        work = [(root, iter(nexts[root]))]
+        while work:
+            f, rest = work[-1]
+            for g in rest:
+                if g not in order:
+                    order[g] = low[g] = len(order)
+                    stack.append(g)
+                    work.append((g, iter(nexts[g])))
+                    break
+                if g not in out:
+                    low[f] = min(low[f], order[g])
+            else:
+                work.pop()
+                if work:
+                    low[work[-1][0]] = min(low[work[-1][0]], low[f])
+                if low[f] == order[f]:
+                    while f not in out:
+                        out[stack.pop()] = f
+    return out
+
+
 def _hot_functions(p: Profile, share: float = 0.05, often: int = 1000) -> dict[str, float]:
     """The program's functions that are called often and hold at least `share` of the instructions."""
     inside: Counter[str] = Counter()
     calls: Counter[str] = Counter()
+    circle = _circles(p)
+    alone = Counter(circle.values())
     for (caller, callee), n in p.calls.items():
-        if caller != callee and LEAN.match(callee):
-            calls[callee] += n
+        if caller == callee:
+            continue
+        calls[callee] += n
+        if alone[circle[callee]] == 1:
             inside[callee] += p.inside[caller, callee]
+        # In a circle every call holds the others, so callgrind counts the same work once for
+        # each. Count what a function does itself, and what it calls outside the circle.
+        if alone[circle[caller]] > 1 and circle[caller] != circle[callee]:
+            inside[caller] += p.inside[caller, callee]
+    for key, n in p.at.items():
+        f = p.function[key]
+        if alone[circle.get(f, f)] > 1:
+            inside[f] += n
     total = p.totals["Ir"]
     return {
-        f: n / total for f, n in inside.most_common() if n / total >= share and calls[f] >= often
+        f: n / total
+        for f, n in inside.most_common()
+        if LEAN.match(f) and n / total >= share and calls[f] >= often
     }
 
 

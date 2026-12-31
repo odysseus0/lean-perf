@@ -51,14 +51,18 @@ each unit, and not "it is the main loop".
 - **A better algorithm or data layout.** OPTIMIZED means that this one is carried
   out well. Model checkers that kept one bit for each case and worked on 64 at once
   became 5 to 60 times faster, and the version before can pass every check. Ask
-  first whether the work can be packed that way, and write the floor for the
-  best layout you know.
+  first whether the work can be packed that way. It need not be small for that:
+  if items differ in a few independent bits, those bits can index into one word
+  and save most of the look-ups. Write the floor for the best layout you know.
 - **What a faster loop costs elsewhere.** A larger table made one loop faster and
   its small input 41% slower overall. Time the whole program on small and large
   inputs with `lean-perf compare`, which also shows the peak memory.
 - **Repeated work that is far apart.** It reads 2,000 calls in a row of each
   hot function. Without `calls`, it can't see functions that the C
   compiler merged into their caller, and says so.
+- **Which of two equal functions it is.** The compiler keeps one copy of
+  identical small functions, so a line can name a function you never call,
+  such as one of Lean's parser.
 - **Another machine.** Times and the least costs are this machine's.
 - **Work outside the processor**, such as waiting for a disk or a network. It
   measures CPU time.
