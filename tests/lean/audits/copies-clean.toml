@@ -1,0 +1,8 @@
+unit = "items"
+run = ".lake/build/bin/waste copies-clean 200000000"
+small = ".lake/build/bin/waste copies-clean 200000"
+count = ".lake/build/bin/waste copies-clean 400000"
+calls = ".lake/build/bin/waste-calls copies-clean 400000"
+
+[needed]
+"wordsInPlace" = "the count itself"

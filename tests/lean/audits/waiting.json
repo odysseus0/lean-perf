@@ -1,0 +1,104 @@
+{
+ "unit": "items",
+ "asserts": [],
+ "unoptimized": [],
+ "interpreted": 0.0,
+ "debug": true,
+ "run": {
+  "units": 1200000,
+  "cpu": [
+   0.228094,
+   0.240748,
+   0.23131699999999997,
+   0.237434,
+   0.23241599999999998
+  ],
+  "memory": 156323840.0
+ },
+ "start": {
+  "units": 50000,
+  "cpu": [
+   0.043362,
+   0.047528,
+   0.044616,
+   0.055792999999999995,
+   0.048348
+  ],
+  "memory": 156303360.0
+ },
+ "small": {
+  "units": 50000,
+  "instructions": 18601529,
+  "misses": 2087812,
+  "mispredicts": 39191,
+  "kinds": {
+   "copies": 15078021,
+   "data": 1378543,
+   "nat": 25438,
+   "abstractions": 15650
+  },
+  "events": {
+   "data": 10369,
+   "copies": 1010,
+   "abstractions": 1,
+   "threads": 33,
+   "nat": 2
+  }
+ },
+ "large": {
+  "units": 100000,
+  "instructions": 19054719,
+  "misses": 2136286,
+  "mispredicts": 39220,
+  "kinds": {
+   "data": 1381504,
+   "copies": 15078021,
+   "nat": 25438,
+   "abstractions": 15650
+  },
+  "events": {
+   "data": 10370,
+   "copies": 1010,
+   "abstractions": 1,
+   "threads": 33,
+   "nat": 2
+  }
+ },
+ "original": null,
+ "sampled": true,
+ "kind_time": {
+  "data": 0.0024429967426710096,
+  "copies": 0.06433224755700326
+ },
+ "where": {
+  "copies": [],
+  "threads": [],
+  "nat": [
+   "BitVec_ofNat",
+   "BitVec_neg"
+  ],
+  "abstractions": [
+   "List_mapTR_loop in __private_Init_Data_Repr_0__Nat_reprArray",
+   "IO_println in main",
+   "List_range"
+  ],
+  "data": [
+   "List_mapTR_loop in __private_Init_Data_Repr_0__Nat_reprArray",
+   "Lean_mkAtom",
+   "List_range_loop"
+  ]
+ },
+ "left": {
+  "readChained": 0.8338762214983714,
+  "the kernel, mostly for fresh memory": 0.09283387622149837
+ },
+ "repeats": {},
+ "every_call": true,
+ "machine": {
+  "instruction": 0.0492,
+  "overlapped": 11.158,
+  "dependent": 168.782,
+  "mispredict": 5.227
+ },
+ "floors": {}
+}

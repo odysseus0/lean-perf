@@ -1,0 +1,5 @@
+unit = "items"
+run = ".lake/build/bin/waste nat 25000000"
+small = ".lake/build/bin/waste nat 500000"
+count = ".lake/build/bin/waste nat 1000000"
+calls = ".lake/build/bin/waste-calls nat 1000000"

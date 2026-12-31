@@ -31,6 +31,15 @@ A change counts only when all of these are true.
 
 Report what you tried and dropped too.
 
+## When to stop
+
+`lean-perf audit` says whether a program is optimized well enough, and if not,
+which kind of waste is left. Copy [assets/audit.toml](assets/audit.toml) into
+the project, fill it in, and follow
+[references/audit.md](references/audit.md). Stop at OPTIMIZED, not when you run
+out of ideas: a program can spend nearly all its time in the part that must be
+there and still be several times too slow.
+
 ## The tool
 
 Install with `uv tool install git+https://github.com/odysseus0/lean-perf`, and
@@ -46,6 +55,10 @@ around it. Add a function's name to read its IR.
   its cost grows with the data.
 - It reads one module and follows no call into another. A copy it can't see is
   still possible: `dbgTraceIfShared` settles it at run time.
+
+**`lean-perf audit`** runs the program and judges it, as above. It needs Linux
+with valgrind, perf, gdb, llvm-symbolizer and a C compiler. The flake brings them:
+`nix develop github:odysseus0/lean-perf`.
 
 **`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
 fields are erased, which sit in the object as scalars and at which byte, which
@@ -86,5 +99,7 @@ their terms.
 - [references/lean-costs.md](references/lean-costs.md): where compiled Lean
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
+- [references/audit.md](references/audit.md): the runbook for deciding that a
+  program is done.
 - [references/tooling.md](references/tooling.md): how to print each stage from
   Lean to assembly.

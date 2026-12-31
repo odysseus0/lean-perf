@@ -1,0 +1,8 @@
+unit = "items"
+run = ".lake/build/bin/waste nat-clean 42000000"
+small = ".lake/build/bin/waste nat-clean 500000"
+count = ".lake/build/bin/waste nat-clean 1000000"
+calls = ".lake/build/bin/waste-calls nat-clean 1000000"
+
+[needed]
+"remaindersWord" = "one division for each item"

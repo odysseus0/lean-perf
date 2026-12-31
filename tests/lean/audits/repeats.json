@@ -1,0 +1,118 @@
+{
+ "unit": "items",
+ "asserts": [],
+ "unoptimized": [],
+ "interpreted": 0.0,
+ "debug": true,
+ "run": {
+  "units": 2600000,
+  "cpu": [
+   0.18620699999999998,
+   0.18608899999999998,
+   0.186381,
+   0.185463,
+   0.189186
+  ],
+  "memory": 13430784.0
+ },
+ "start": {
+  "units": 50000,
+  "cpu": [
+   0.008026,
+   0.008857,
+   0.008836,
+   0.007686999999999999,
+   0.009606
+  ],
+  "memory": 13451264.0
+ },
+ "small": {
+  "units": 50000,
+  "instructions": 18543074,
+  "misses": 6261,
+  "mispredicts": 50907,
+  "kinds": {
+   "copies": 65515,
+   "data": 1331212,
+   "nat": 23404,
+   "abstractions": 15650
+  },
+  "events": {
+   "data": 10368,
+   "abstractions": 1,
+   "copies": 983,
+   "threads": 8,
+   "nat": 3
+  }
+ },
+ "large": {
+  "units": 100000,
+  "instructions": 34049267,
+  "misses": 6262,
+  "mispredicts": 76065,
+  "kinds": {
+   "copies": 65515,
+   "data": 1334924,
+   "nat": 25365,
+   "abstractions": 15650
+  },
+  "events": {
+   "data": 10370,
+   "abstractions": 1,
+   "copies": 983,
+   "threads": 9,
+   "nat": 3
+  }
+ },
+ "original": null,
+ "sampled": true,
+ "kind_time": {
+  "data": 0.0029615004935834156,
+  "nat": 0.0019743336623889436
+ },
+ "where": {
+  "copies": [],
+  "threads": [],
+  "nat": [
+   "BitVec_ofNat",
+   "BitVec_neg"
+  ],
+  "abstractions": [
+   "List_mapTR_loop in __private_Init_Data_Repr_0__Nat_reprArray",
+   "List_range",
+   "IO_println in main"
+  ],
+  "data": [
+   "List_mapTR_loop in __private_Init_Data_Repr_0__Nat_reprArray",
+   "Lean_mkAtom",
+   "List_range_loop"
+  ]
+ },
+ "left": {
+  "score": 0.9605133267522211,
+  "scoreTwice": 0.017769002961500493,
+  "the kernel, mostly for fresh memory": 0.01085883514313919
+ },
+ "repeats": {
+  "score": {
+   "share": 0.9683915112153498,
+   "calls": 2000,
+   "different": 1333,
+   "partly": false
+  },
+  "isGood": {
+   "share": 0.6521757271737353,
+   "calls": 2000,
+   "different": 2000,
+   "partly": false
+  }
+ },
+ "every_call": true,
+ "machine": {
+  "instruction": 0.077,
+  "overlapped": 2.811,
+  "dependent": 54.296,
+  "mispredict": 6.591
+ },
+ "floors": {}
+}

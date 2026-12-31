@@ -1,0 +1,47 @@
+# What only you can tell `lean-perf audit` about your program. Copy this file into
+# the project, fill it in, and commit it: it is the record of why the program is done.
+
+# The unit of work, whose count every command below prints: `items=123`, `123 items`
+# or `"items": 123`. Requests, rows, tokens, steps: what more input means more of.
+unit = "items"
+
+# The compiled program on a real input, 0.2 to 1 second long.
+run = ".lake/build/bin/app large.txt"
+# The same on an input at most two thirds of that. The difference leaves out start-up
+# and shows whether the work for one unit grows.
+small = ".lake/build/bin/app small.txt"
+
+# Optional. Counting is 50 to 200 times slower than running, so count on this input
+# instead of `run`. At least 1.5 times `small`, and large enough to miss the cache as `run` does.
+# count = ".lake/build/bin/app medium.txt"
+
+# Optional. The program built with `-g -fno-inline`, which shows every function's inputs.
+# calls = ".lake/build/bin/app-calls small.txt"
+# After `lake build`: leanc -O3 -DNDEBUG -g -fno-inline -o .lake/build/bin/app-calls $(find .lake -name "*.c" -path "*/ir/*")
+
+# Optional. The version this one replaces, on the input of `run`: it must print the same count.
+# original = "/tmp/app-old large.txt"
+
+# A program that does only what no version can avoid, on as much data and in the same order,
+# and prints the same unit. Several add up.
+# [[floor]]
+# run = ".lake/build/bin/floor lookups large.txt"
+# why = "one lookup for each item, in batches, in a table of the same size"
+
+# Functions that `left` or `repeats` names and you decided to keep, each with the reason.
+[needed]
+# "parse in main" = "one pass over the bytes, 1.1 instructions a byte"
+
+# Change a limit only with a reason. These are the defaults.
+[limits]
+# time = 0.05           # share of the time that one waste may take
+# instructions = 0.10   # the same for instructions
+# growth = 1.1          # instructions grow as units to this power
+# waiting = 2.5         # times the least that its instructions and misses can take
+# floor = 1.10          # times the floor
+
+# A check of your own: a command that reads the evidence as JSON on standard input, prints
+# one line, and exits 0 for pass, 1 for fail, 2 for undecided.
+# [[check]]
+# name = "budget"
+# run = "jq -e '.large.instructions / .large.units < 100'"

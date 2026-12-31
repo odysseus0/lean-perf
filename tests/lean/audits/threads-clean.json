@@ -1,0 +1,107 @@
+{
+ "unit": "items",
+ "asserts": [],
+ "unoptimized": [],
+ "interpreted": 0.0,
+ "debug": true,
+ "run": {
+  "units": 240000000,
+  "cpu": [
+   0.26345899999999994,
+   0.261591,
+   0.26143900000000003,
+   0.261793,
+   0.262911
+  ],
+  "memory": 13438976.0
+ },
+ "start": {
+  "units": 500000,
+  "cpu": [
+   0.005647999999999999,
+   0.005170999999999999,
+   0.005821,
+   0.00475,
+   0.005288
+  ],
+  "memory": 13422592.0
+ },
+ "small": {
+  "units": 500000,
+  "instructions": 6369737,
+  "misses": 6327,
+  "mispredicts": 27380,
+  "kinds": {
+   "copies": 66818,
+   "data": 1377615,
+   "nat": 23471,
+   "abstractions": 16776,
+   "threads": 1103
+  },
+  "events": {
+   "abstractions": 9,
+   "data": 10403,
+   "copies": 992,
+   "threads": 32,
+   "nat": 11
+  }
+ },
+ "large": {
+  "units": 1000000,
+  "instructions": 9498959,
+  "misses": 6320,
+  "mispredicts": 27503,
+  "kinds": {
+   "copies": 66816,
+   "data": 1378739,
+   "abstractions": 16776,
+   "nat": 25432,
+   "threads": 1103
+  },
+  "events": {
+   "data": 10405,
+   "abstractions": 9,
+   "copies": 992,
+   "threads": 33,
+   "nat": 11
+  }
+ },
+ "original": null,
+ "sampled": true,
+ "kind_time": {
+  "data": 0.0027835768963117608
+ },
+ "where": {
+  "copies": [
+   "private_Init_While_0__repeatM_erased in zeros"
+  ],
+  "threads": [
+   "List_mapTR_loop in inTasks",
+   "List_mapTR_loop in inTasks"
+  ],
+  "nat": [
+   "BitVec_ofNat",
+   "BitVec_neg"
+  ],
+  "abstractions": [
+   "List_mapTR_loop in inTasks___lam__0___boxed"
+  ],
+  "data": [
+   "List_mapTR_loop in inTasks___lam__0___boxed",
+   "List_mapTR_loop in __private_Init_Data_Repr_0__Nat_reprArray",
+   "Lean_mkAtom"
+  ]
+ },
+ "left": {
+  "readsBorrowed": 0.9839944328462074
+ },
+ "repeats": {},
+ "every_call": true,
+ "machine": {
+  "instruction": 0.0489,
+  "overlapped": 1.956,
+  "dependent": 36.45,
+  "mispredict": 5.179
+ },
+ "floors": {}
+}

@@ -1,0 +1,8 @@
+unit = "items"
+run = ".lake/build/bin/waste threads-clean 240000000"
+small = ".lake/build/bin/waste threads-clean 500000"
+count = ".lake/build/bin/waste threads-clean 1000000"
+calls = ".lake/build/bin/waste-calls threads-clean 1000000"
+
+[needed]
+"readsBorrowed" = "the reads"

@@ -6,6 +6,14 @@ The terms of the `lean-perf` tool, its files and its skill.
 One of the five ways compiled Lean is slower than its source suggests, each a section of [lean-costs.md](../skills/lean-perf/references/lean-costs.md) and a word in the output of `lean-perf costs`: `copies`, `data`, `abstractions`, `nat`, `threads`.
 _Avoid_: Issue, smell, bug, violation
 
+**Audit**:
+The judgement whether a program is optimized well enough (`lean-perf audit`): the answers of a project in `audit.toml`, judged against the Evidence.
+_Avoid_: Checker, score, benchmark
+
+**Evidence**:
+What one audit measured, in counts and seconds for each unit of work (`audit.json`). It says nothing of the kind of program, and every rule reads only it and `audit.toml`.
+_Avoid_: Profile, report, intermediate representation
+
 **Experiment**:
 A controlled comparison in `experiments.toml`: its variants (program, arguments, named factors), the counts that prove they did the same work, and the hardware events to read.
 _Avoid_: Benchmark suite, config

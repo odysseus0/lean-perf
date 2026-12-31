@@ -1,0 +1,100 @@
+{
+ "unit": "items",
+ "asserts": [],
+ "unoptimized": [],
+ "interpreted": 0.0,
+ "debug": true,
+ "run": {
+  "units": 11000000,
+  "cpu": [
+   0.181675,
+   0.183443,
+   0.181246,
+   0.181775,
+   0.185228
+  ],
+  "memory": 13410304.0
+ },
+ "start": {
+  "units": 200000,
+  "cpu": [
+   0.007512,
+   0.007326,
+   0.007403,
+   0.007378,
+   0.007777
+  ],
+  "memory": 13418496.0
+ },
+ "small": {
+  "units": 200000,
+  "instructions": 51672913,
+  "misses": 6273,
+  "mispredicts": 228760,
+  "kinds": {
+   "copies": 65517,
+   "data": 33419317,
+   "nat": 1223404,
+   "abstractions": 15250668
+  },
+  "events": {
+   "data": 411369,
+   "abstractions": 1,
+   "copies": 983,
+   "threads": 0,
+   "nat": 200002
+  }
+ },
+ "large": {
+  "units": 400000,
+  "instructions": 100141008,
+  "misses": 6278,
+  "mispredicts": 831025,
+  "kinds": {
+   "copies": 65517,
+   "data": 65463630,
+   "nat": 2425365,
+   "abstractions": 30467668
+  },
+  "events": {
+   "data": 811370,
+   "abstractions": 1,
+   "copies": 983,
+   "threads": 0,
+   "nat": 400002
+  }
+ },
+ "original": null,
+ "sampled": true,
+ "kind_time": {
+  "data": 0.5897959183673469,
+  "nat": 0.007142857142857143,
+  "abstractions": 0.38571428571428573
+ },
+ "where": {
+  "copies": [],
+  "threads": [],
+  "nat": [
+   "List_mapTR_loop in sumList"
+  ],
+  "abstractions": [
+   "sumList",
+   "List_mapTR_loop in sumList",
+   "List_filterTR_loop in sumList"
+  ],
+  "data": [
+   "sumList",
+   "List_mapTR_loop in sumList"
+  ]
+ },
+ "left": {},
+ "repeats": {},
+ "every_call": true,
+ "machine": {
+  "instruction": 0.0488,
+  "overlapped": 2.065,
+  "dependent": 36.523,
+  "mispredict": 5.193
+ },
+ "floors": {}
+}

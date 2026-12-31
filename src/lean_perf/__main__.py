@@ -12,6 +12,7 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from lean_perf import (
+    audit,
     build,
     check,
     compare,
@@ -99,6 +100,31 @@ def cmd_compare(
     return compare.compare(
         _ctx.root, old, new, rounds=rounds, metric=metric, counts=keys, timeout=timeout
     )
+
+
+@app.command(name="audit", group="Judge")
+def cmd_audit(
+    plan: Annotated[Path, Parameter(help="the project's answers")] = Path("audit.toml"),
+    *,
+    again: Annotated[
+        bool, Parameter(negative="", help="judge the last evidence again, without measuring")
+    ] = False,
+) -> int:
+    """Say if a program is optimized well enough; exit 0 for yes, 1 for no, 2 for undecided."""
+    path = _ctx.root / plan
+    answers = audit.Plan.load(path)
+    kept = path.with_suffix(".json")
+    if again and not kept.is_file():
+        raise SystemExit(f"error: no {kept}: run without --again first")
+    if again:
+        evidence = audit.Evidence.model_validate_json(kept.read_text())
+    else:
+        evidence = audit.gather(_ctx.root, answers)
+        kept.write_text(evidence.model_dump_json(indent=1) + "\n")
+    findings = audit.judge(evidence, answers, _ctx.root)
+    code, words = audit.verdict(findings)
+    print(f"{audit.render(findings)}\n\n{words}")
+    return code
 
 
 @app.command(name="build", group="Time")

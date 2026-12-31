@@ -62,6 +62,8 @@ between functions are free only when the compiler inlines or specialises them
 away. When it does not, a function argument becomes an indirect call, a list
 or array made to be looped over once is really built, and a `for` loop with
 several mutable variables may allocate a tuple for them on each iteration.
+A decimal literal such as `0.001` is a call to `Float.ofScientific`, made again
+on every turn of the loop it stands in.
 
 - **Touches:** hot loops written in idiomatic style, and generic library code
   called from them.
@@ -69,7 +71,7 @@ several mutable variables may allocate a tuple for them on each iteration.
   loop in the generated C; `trace.Compiler.specialize`.
 - **Gets around it:** `@[inline]` and `@[specialize]`; a `ForIn` instance that
   produces elements as the loop asks for them; a tail-recursive function with
-  the loop state as arguments.
+  the loop state as arguments; a `Float` constant passed in as an argument.
 
 ## The default number type is not a machine integer
 

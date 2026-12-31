@@ -1,0 +1,109 @@
+{
+ "unit": "items",
+ "asserts": [],
+ "unoptimized": [],
+ "interpreted": 0.0,
+ "debug": true,
+ "run": {
+  "units": 9000000,
+  "cpu": [
+   0.18050199999999997,
+   0.179447,
+   0.25995799999999997,
+   0.179527,
+   0.179549
+  ],
+  "memory": 13463552.0
+ },
+ "start": {
+  "units": 100000,
+  "cpu": [
+   0.006573,
+   0.006633999999999999,
+   0.00778,
+   0.006469,
+   0.006056
+  ],
+  "memory": 13443072.0
+ },
+ "small": {
+  "units": 100000,
+  "instructions": 34145251,
+  "misses": 6264,
+  "mispredicts": 228318,
+  "kinds": {
+   "copies": 65517,
+   "data": 25389025,
+   "nat": 523405,
+   "abstractions": 5115699
+  },
+  "events": {
+   "abstractions": 100001,
+   "data": 310370,
+   "copies": 983,
+   "threads": 9,
+   "nat": 4
+  }
+ },
+ "large": {
+  "units": 200000,
+  "instructions": 65202368,
+  "misses": 6267,
+  "mispredicts": 430763,
+  "kinds": {
+   "copies": 65517,
+   "data": 49442855,
+   "nat": 1025875,
+   "abstractions": 10215699
+  },
+  "events": {
+   "data": 610372,
+   "abstractions": 200001,
+   "copies": 983,
+   "threads": 11,
+   "nat": 3
+  }
+ },
+ "original": null,
+ "sampled": true,
+ "kind_time": {
+  "data": 0.8829365079365079,
+  "abstractions": 0.06646825396825397,
+  "nat": 0.005952380952380952
+ },
+ "where": {
+  "copies": [],
+  "threads": [],
+  "nat": [
+   "foldUnknown",
+   "main___lam__2___boxed"
+  ],
+  "abstractions": [
+   "foldUnknown"
+  ],
+  "data": [
+   "main___lam__2___boxed",
+   "foldUnknown"
+  ]
+ },
+ "left": {
+  "the kernel, mostly for fresh memory": 0.01488095238095238,
+  "main___lam__2": 0.01488095238095238
+ },
+ "repeats": {
+  "main___lam__2___boxed": {
+   "share": 0.40998358906005633,
+   "calls": 2000,
+   "different": 2000,
+   "partly": false
+  }
+ },
+ "every_call": true,
+ "machine": {
+  "instruction": 0.0491,
+  "overlapped": 2.07,
+  "dependent": 37.307,
+  "mispredict": 5.204
+ },
+ "floors": {}
+}

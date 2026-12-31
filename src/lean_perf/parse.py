@@ -41,3 +41,14 @@ def perf_csv(text: str) -> dict[str, float]:
             except ValueError:
                 continue
     return out
+
+
+def count(text: str, unit: str) -> int | None:
+    """How many of `unit` a program says it did: `unit=9`, `"unit": 9` or `9 unit`."""
+    word = re.escape(unit)
+    found = pairs(text).get(unit)
+    if found is None:
+        m = re.search(rf'"{word}"\s*:\s*(\d+)', text) or re.search(rf"(\d[\d,_]*)\s+{word}\b", text)
+        found = m[1] if m else ""
+    digits = re.sub(r"[,_]", "", found)
+    return int(digits) if digits.isdigit() else None

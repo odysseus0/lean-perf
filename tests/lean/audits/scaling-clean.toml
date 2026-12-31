@@ -1,0 +1,8 @@
+unit = "items"
+run = ".lake/build/bin/waste scaling-clean 400000000"
+small = ".lake/build/bin/waste scaling-clean 500000"
+count = ".lake/build/bin/waste scaling-clean 1000000"
+calls = ".lake/build/bin/waste-calls scaling-clean 1000000"
+
+[needed]
+"dedupTable" = "one lookup for each item"

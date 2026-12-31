@@ -41,6 +41,10 @@ same number.
    the tool that starts it. Peak memory too small to see is shown as *at
    most*, and is missing from a Run.
 
+10. **Audit.** `audit` says OPTIMIZED only when every check passed. A check
+   that could not look is OPEN, and a wrong build ends the audit
+   ([`tests/test_audit.py`](../tests/test_audit.py)).
+
 One FAIL makes `check` exit 1.
 
 **What these leave open.**
@@ -58,6 +62,57 @@ One FAIL makes `check` exit 1.
 
 To check the suite itself, break the code on purpose for one property and see
 its test fail.
+
+## `audit` measures first and judges after
+
+Optimizing is a search with no end. Whether a program still has waste of a known kind is
+a question with an answer, so `audit` answers only that. It has two halves with
+a file between them:
+
+- **Measuring** (`gather`) runs the program under callgrind for exact counts,
+  perf for time, and gdb for the arguments of hot functions, and writes the
+  Evidence. Nothing in it depends on what the program is for.
+- **Judging** (`judge`) is a function of the Evidence and `audit.toml`. New
+  limits, reasons or checks need no new measurement, and the tests judge
+  recorded Evidence with no Lean installed.
+
+All that differs between programs is in `audit.toml`: the unit, the inputs, the
+floor, the reasons, the limits, and commands of the project's own that read the
+Evidence. If a rule needs to know what kind of program it judges, it
+belongs there.
+
+**Why not leanprof alone.** We ran
+[leanprof](https://github.com/lambdaclass/leanprof) (`fbf425d`) on the planted
+programs of [`Waste.lean`](../tests/lean/Waste.lean) on 2026-12-30. It counts
+copies, allocations, closure calls and atomic reference counts exactly, with
+the line and often the reason, so `audit` sends the reader there for the cause.
+It doesn't show `Nat` arithmetic, repeated work, work that grows with the input,
+or reads that wait for each other. Its `judge` compares two versions, so it
+can't say that one is good enough. `audit` takes its own counts of the four
+costs since they fall out of the run it needs anyway, on the
+program as shipped; leanprof measures an instrumented build.
+
+**How a cost is found.**
+
+- Most of Lean's runtime is inlined, so a profile by function can't show it.
+  The debug information says which function of `lean.h` each instruction came
+  from.
+- The C compiler merges `Nat` arithmetic with the code around it, so much of
+  it loses that mark. `audit` therefore also counts how often each line of the generated C
+  that asks for a `Nat` operation ran, and takes four instructions for each.
+  Without this it saw 11% of the instructions where the real share was over half.
+- A reference dropped by `lean_dec_ref_cold` that frees nothing was on an
+  object shared between threads, and its count is atomic.
+
+**Two thresholds for a cost**, time and instructions. Allocations took 7% of
+the instructions and 3% of the time in a program that mostly waits for memory,
+and `Nat` checks can hide behind the same misses the other way round.
+
+**Limits.** 5% because a search may stop when the next gain is under that.
+The least time of `waiting` assumes that nothing depends on anything else,
+which no program reaches; 2.5 times it was chosen on the programs in
+`tests/lean/audits` and one model checker, and it fails only when misses can
+explain the gap.
 
 ## `costs` reads the compiler's IR
 

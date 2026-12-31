@@ -9,3 +9,8 @@ name = "Layouts"
 [[lean_exe]]
 name = "layouts"
 root = "Layouts"
+
+[[lean_exe]]
+name = "waste"
+root = "Waste"
+moreLeancArgs = ["-g"]
