@@ -114,6 +114,10 @@ every other check but the floor. Callgrind simulates a simple predictor, and rea
 better, so a low simulated count passes and a high one stays OPEN. Only the
 processor's own counter can fail a program.
 
+**Start-up is judged apart.** The cost of a unit is the difference between two
+inputs, so a table far too large for its input would vanish from it. `startup`
+shows that fixed time and asks for a reason; it can't tell waste from need.
+
 **Limits.** 5% because a search may stop when the next gain is under that.
 The least time of `waiting` assumes that nothing depends on anything else,
 which no program reaches; 2.5 times it was chosen on the programs in

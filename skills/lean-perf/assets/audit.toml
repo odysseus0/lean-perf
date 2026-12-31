@@ -5,7 +5,7 @@
 # or `"items": 123`. Requests, rows, tokens, steps: what more input means more of.
 unit = "items"
 
-# The compiled program on a real input, 0.2 to 1 second long.
+# The compiled program on a real input, best 0.2 to 1 second long. A shorter one is run many times.
 run = ".lake/build/bin/app large.txt"
 # The same on an input at most two thirds of that. The difference leaves out start-up
 # and shows whether the work for one unit grows.
@@ -29,7 +29,7 @@ small = ".lake/build/bin/app small.txt"
 # why = "one lookup for each item, in batches, in a table of the same size"
 
 # Functions that `left` or `repeats` names and you decided to keep, each with the reason.
-# `guesses` takes a reason too, for branches that can't be guessed or removed.
+# `guesses` and `startup` take a reason too, under those names.
 [needed]
 # "parse in main" = "one pass over the bytes, 1.1 instructions a byte"
 

@@ -37,6 +37,9 @@ from lean_perf.stats import median
 
 HERE = Path(__file__).parent
 ROUNDS = 5
+# Seconds of a command to see in all, and the most runs to spend on that.
+ENOUGH = 0.3
+MOST = 60
 
 RARE = 1e-3
 SHORTEST = 0.15
@@ -283,7 +286,14 @@ def _counted(command: str, root: Path, unit: str, folder: Path, name: str) -> tu
     return profile.callgrind(out.read_text(errors="replace"), program), _units(text, unit, command)
 
 
-def _sampled(command: str, root: Path, folder: Path) -> Counter[tuple[str, int]]:
+def _sampled(command: str, root: Path, folder: Path, times: int) -> Counter[tuple[str, int]]:
+    out: Counter[tuple[str, int]] = Counter()
+    for _ in range(times):
+        out += _sampled_once(command, root, folder)
+    return out
+
+
+def _sampled_once(command: str, root: Path, folder: Path) -> Counter[tuple[str, int]]:
     data = str(folder / "perf")
     _output(
         ["perf", "record", "-e", "cpu-clock", "-F", "5000", "-o", data, *shlex.split(command)],
@@ -491,12 +501,14 @@ def _atomic(p: Profile) -> int:
 
 
 def _timed(commands: dict[str, str], root: Path, unit: str) -> dict[str, Timing]:
-    """Every command ROUNDS times, in random alternation."""
+    """Every command ROUNDS times or more, in random alternation, until even a short one adds up."""
     cpu: dict[str, list[float]] = {c: [] for c in commands}
     units: dict[str, set[int]] = {c: set() for c in commands}
     memory: dict[str, float] = {}
-    for order in orders(list(commands), ROUNDS, secrets.randbits(32)):
+    for done, order in enumerate(orders(list(commands), MOST, secrets.randbits(32))):
         for label in order:
+            if done >= ROUNDS and sum(cpu[label]) >= ENOUGH:
+                continue
             m = measure(
                 shlex.split(commands[label]), cwd=root, env=dict(os.environ), timeout=LONGEST
             )
@@ -530,7 +542,8 @@ def gather(root: Path, plan: Plan) -> Evidence:
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         e.sampled = bool(shutil.which("perf"))
-        samples = _sampled(plan.run, root, folder) if e.sampled else Counter()
+        times = min(math.ceil(ENOUGH / max(median(e.run.cpu).median, 1e-3)), MOST)
+        samples = _sampled(plan.run, root, folder, times) if e.sampled else Counter()
         if e.sampled:
             guessed = {k: _guessed(c, root) for k, c in commands.items()}
             e.guessed = {k: n for k, n in guessed.items() if n is not None}
@@ -642,11 +655,11 @@ def _measurement(e: Evidence) -> Finding:
             "FAIL",
             f"different work: {e.run.units} {e.unit}, and the original did {e.original}.",
         )
-    if median(e.run.cpu).median < SHORTEST:
+    if sum(e.run.cpu) < SHORTEST:
         return Finding(
             name,
             "OPEN",
-            f"the run takes {median(e.run.cpu).median:.2f} s. Use an input of 0.2 to 1 s.",
+            f"all runs together took {sum(e.run.cpu):.2f} s, too short to measure. Use a larger input.",
         )
     if not e.debug:
         return Finding(name, "OPEN", "no debug information, so nothing inlined can be seen. Build with "
@@ -654,9 +667,10 @@ def _measurement(e: Evidence) -> Finding:
     if not e.sampled:
         return Finding(name, "OPEN", "no `perf`, so shares are of instructions and not of time.")
     cpu = sorted(e.run.cpu)
-    if cpu[-2] > SPREAD * cpu[0]:
+    slow = cpu[4 * len(cpu) // 5 - 1]
+    if slow > SPREAD * cpu[0]:
         return Finding(
-            name, "OPEN", f"noisy machine: runs took {cpu[0]:.2f} to {cpu[-1]:.2f} s. Run it again."
+            name, "OPEN", f"noisy machine: runs took {cpu[0]:.3g} to {cpu[-1]:.3g} s. Run it again."
         )
     same = (
         "the same count as the original"
@@ -689,6 +703,25 @@ def _cost(e: Evidence, plan: Plan, kind: str) -> Finding:
         text += ". `leanprof run` and `leanprof explain` say why"
     status = "FAIL" if bad else "PASS" if e.debug else "OPEN"
     return Finding(kind, status, text)
+
+
+def _startup(e: Evidence, plan: Plan) -> Finding:
+    """What the other checks leave out, because they look at one more unit."""
+    if e.start is None:
+        return Finding("startup", "OPEN", "not looked at: it needs `small` too.")
+    assert e.run
+    whole = median(e.run.cpu).median
+    fixed = max(whole - e.run.units * _nanoseconds(e.run, e.start) / 1e9, 0)
+    text = f"{1000 * fixed:.3g} ms, {fixed / whole:.0%} of the run, goes to work that does not grow with the {e.unit}"
+    if fixed < plan.limits.time * whole:
+        return Finding("startup", "PASS", text)
+    if reason := plan.needed.get("startup"):
+        return Finding("startup", "PASS", f"{text}: {reason}")
+    return Finding(
+        "startup",
+        "OPEN",
+        f"{text}. Look for a table larger than this input needs, or give the reason under [needed]. Starting Lean itself takes a few ms",
+    )
 
 
 def _scaling(e: Evidence, plan: Plan) -> Finding:
@@ -832,7 +865,7 @@ def judge(e: Evidence, plan: Plan, root: Path) -> list[Finding]:
     first = _measurement(e)
     if e.large is None or first.status == "FAIL":
         return [first]
-    general = (_scaling, _repeated, _guesses, _waiting, _floor, _left)
+    general = (_startup, _scaling, _repeated, _guesses, _waiting, _floor, _left)
     return [first, *(_cost(e, plan, k) for k in COSTS), *(rule(e, plan) for rule in general),
             *(_own(c, e, root) for c in plan.check)]  # fmt: skip
 

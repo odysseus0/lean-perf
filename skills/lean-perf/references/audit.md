@@ -25,6 +25,7 @@ this page is the checklist, and `lean-perf audit` runs it.
 |---|---|---|
 | `measurement` | Is this the optimized build, with assertions off, doing the same work each time? | Fix this first: no other number means anything. A bare `leanc` needs `-O3 -DNDEBUG`; Lake passes them |
 | `copies`, `data`, `abstractions`, `nat`, `threads` | How much goes to each [cost of Lean](lean-costs.md)? | Read that section. For all but `nat`, [`leanprof run --allocs --counters --frees`](https://github.com/lambdaclass/leanprof) names the line, and `leanprof explain` the reason for a copy |
+| `startup` | How much of the run is fixed, whatever the input? The other checks look at one more unit and leave this out | Size tables to the input, or give the reason under `startup` in `[needed]` |
 | `scaling` | Does one more unit cost the same on a larger input? | Look for a copy, a list searched from the start, or a loop inside the loop |
 | `repeats` | Does a hot function get inputs it has just had? | Keep the result, or compute it once outside the loop |
 | `guesses` | Does the processor often guess a branch wrong? | Compute both answers and select one, always write and move on only if it counts, or sort the cases first. Without a hardware counter, as in most virtual machines, a high count is simulated and stays OPEN |

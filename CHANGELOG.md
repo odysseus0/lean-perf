@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - `lean-perf audit` says whether a program is optimized well enough: a valid
-  build, Lean's five costs, growth, repeated work, wrong guesses at branches, waiting for memory, distance
+  build, Lean's five costs, start-up, growth, repeated work, wrong guesses at branches, waiting for memory, distance
   from a floor, and what is left. It comes with a
   [runbook](skills/lean-perf/references/audit.md) and a
   [template](skills/lean-perf/assets/audit.toml).

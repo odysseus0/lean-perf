@@ -115,6 +115,19 @@ def test_the_floor_passes_within_its_limit(times: float):
         assert status["floor"] == ("PASS" if times < plan.limits.floor else "FAIL")
 
 
+def test_time_before_the_first_unit_needs_a_reason():
+    """The `waiting` programs fill a table of 64 MB first, which the cost of one unit leaves out."""
+    e, plan = recorded("waiting-clean")
+    bare = plan.model_copy(update={"needed": {}})
+    status = {f.check: f.status for f in audit.judge(e, bare, ROOT)}
+    assert (status["startup"], status["waiting"]) == ("OPEN", "PASS")
+
+
+def test_a_short_program_is_run_until_it_adds_up(tmp_path: Path):
+    timed = audit._timed({"run": "sh -c 'echo items=3'"}, tmp_path, "items")["run"]
+    assert audit.ROUNDS < len(timed.cpu) <= audit.MOST
+
+
 def test_simulated_wrong_guesses_only_leave_the_question_open():
     e, plan = recorded("guesses")
     e = e.model_copy(update={"guessed": {}})
