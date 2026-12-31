@@ -97,22 +97,6 @@ Array Tally: pointer to 24 bytes + 8 per slot of capacity
 
 Offsets count from the start of the object, whose first 8 bytes are its header.
 
-`record` and `report` work like `perf record` and `perf report`, for Lean. Most
-of Lean's runtime is inlined into your functions, so other profilers charge it
-to your code. `report` tells it apart. On Linux:
-
-```sh
-nix develop github:odysseus0/lean-perf
-lean-perf record -- .lake/build/bin/app large.txt
-lean-perf report
-lean-perf redundancy
-```
-
-`redundancy` shows which hot functions get arguments they have just had. Each
-number names its source, and what a machine can't measure is listed as missing.
-[Profiling](skills/lean-perf/references/profiling.md) goes from a slow program
-to a faster one.
-
 To keep a result checkable, write it down as a claim. The example's
 [`claims.toml`](examples/silent-copy/claims.toml) says the first version is at
 least ten times slower per step, and
@@ -144,11 +128,12 @@ found about Lean, and leaves the search to it.
   behind pointers, hidden copies, abstractions the compiler leaves in, `Nat`
   arithmetic, and threads that write to what they only read.
 - **Tool.** `costs` shows where those are in your code, `layout` what a
-  type takes in memory, `compare` whether a change helped, `record` and `report` where the time went, `run` and `check` keep a published number from going stale.
+  type takes in memory, `compare` whether a change helped, `run` and `check` keep a published number from going stale.
 
 `costs` says where a cost is, not how much time it takes: most of what it lists
-won't matter in your program. `report` says that, and
-[leanprof](https://github.com/lambdaclass/leanprof) says why a value is copied.
+won't matter in your program. To see where the time goes, use `perf`, which can
+[tell Lean's runtime apart](skills/lean-perf/references/tooling.md#where-the-time-goes)
+from your code, or [leanprof](https://github.com/lambdaclass/leanprof).
 
 ## Why not ReBench or hyperfine?
 

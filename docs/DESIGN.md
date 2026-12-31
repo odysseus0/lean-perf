@@ -41,11 +41,6 @@ same number.
    the tool that starts it. Peak memory too small to see is shown as *at
    most*, and is missing from a Run.
 
-10. **Profiles.** The rows of a Profile add up to all that was recorded. Every
-   column names its source, a simulated one is marked wherever it is shown, and
-   what the machine could not measure is listed. `report` and `redundancy` never
-   say that a program is good or bad ([`tests/test_profile.py`](../tests/test_profile.py)).
-
 One FAIL makes `check` exit 1.
 
 **What these leave open.**
@@ -64,54 +59,14 @@ One FAIL makes `check` exit 1.
 To check the suite itself, break the code on purpose for one property and see
 its test fail.
 
-## `record` and `report` are `perf` for Lean
+## No profiler of our own
 
-The reader is someone, often a model, who has a slow Lean program and needs to
-find what to change, change it, and confirm that it helped. So the shape and the words
-are those of [`perf`](https://man7.org/linux/man-pages/man1/perf-record.1.html):
-`record` measures once, readers ask. We add only what knows Lean, and
-leave the rest to tools that exist.
-
-| Question | Who answers it |
-|---|---|
-| How much time do Lean's costs take, where they are inlined? | `report`. `perf` and `leanprof sample` go by function, so they charge it to the caller |
-| How much `Nat` arithmetic is there? | `report`. leanprof counts only what goes to big numbers |
-| Does a function get equal Lean objects again? | `redundancy`. We found no tool that reads them |
-| Which line copies or allocates, and why? | [leanprof](https://github.com/lambdaclass/leanprof), exactly |
-| What is the processor waiting for? | `perf stat --topdown`; `record` keeps its answer |
-| Did a change help? | `compare` |
-
-Checked against leanprof `fbf425d` in December 2026.
-
-Earlier versions had `audit`, which said if a program was optimized, and then
-`waits`, `growth` and `survey`. The first claimed more than anyone can know. The others
-did what general tools do.
-
-**Sources.** `record` asks `perf stat` what the machine counts. Where branch and cache misses
-are counted, it samples them. Where they are hidden, as on most cloud machines, callgrind
-simulates them, which doubles the time it needs. The Profile says which. Nobody
-has yet run the counted path on a real machine with counters; the tests use
-stand-ins for it.
-
-**Departures from `perf`.** The file is JSON, so that `jq` can read it. A short
-program is run many times, since one run gives too few samples. The
-default file is `lean-perf.json`, to keep `perf.data` free.
-
-**How a cost is found.**
-
-- Most of Lean's runtime is inlined, so a profile by function can't show it.
-  The debug information says which function of `lean.h` each instruction came
-  from.
-- The C compiler merges `Nat` arithmetic with the code around it, so much of
-  it loses that mark. `record` therefore also counts how often each line of the
-  generated C that asks for a `Nat` operation ran. In one program the marks
-  showed 11% of the instructions where the real share was over half.
-- A reference dropped by `lean_dec_ref_cold` that frees nothing was on an
-  object shared between threads, and its count is atomic. When
-  most drops are like that, reference counts go to `mt`.
-- Functions that call each other in a circle each hold nearly all of the
-  circle's work in callgrind's count. `calls` counts for such a function
-  what it does itself and what it calls outside the circle.
+In December 2026 we built one: an audit with a verdict, then a `record` and
+`report` that told Lean's inlined runtime apart from the program's code. Then
+we saw that `perf report -s sym,srcline` does that too on a build with `-g`,
+since every inlined runtime function has its line in `lean.h`. leanprof counts copies and
+allocations. So we removed it, and [tooling.md](../skills/lean-perf/references/tooling.md#where-the-time-goes)
+has the commands. Before you add a tool, try what `perf` can do on the same question.
 
 ## `costs` reads the compiler's IR
 

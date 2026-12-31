@@ -19,9 +19,6 @@ from lean_perf import (
     execute,
     idle,
     layout,
-    record,
-    redundancy,
-    report,
     runner,
     summary,
     witnesses,
@@ -104,42 +101,6 @@ def cmd_compare(
     )
 
 
-File = Annotated[Path, Parameter(alias="-i", help="the file that `record` wrote")]
-
-
-@app.command(name="record", group="Profile")
-def cmd_record(
-    *command: Annotated[str, Parameter(help="the program and its arguments, after `--`")],
-    output: Annotated[Path, Parameter(alias="-o", help="the file to write")] = record.FILE,
-) -> int:
-    """Run a program under `perf` and callgrind, and save what they saw, as `perf record` does."""
-    if not command:
-        raise SystemExit("error: name the program, as in `lean-perf record -- .lake/build/bin/app`")
-    p = record.record(list(command), _ctx.root)
-    (_ctx.root / output).write_text(p.model_dump_json(indent=1) + "\n")
-    print(f"{report.head(p)}\nwrote {output}")
-    return 0
-
-
-@app.command(name="report", group="Profile")
-def cmd_report(
-    *,
-    input: File = record.FILE,
-    cost: Annotated[str, Parameter(help="only this cost, by function")] = "",
-) -> int:
-    """Show where the time went, by cost of Lean's runtime and by function."""
-    print(report.report(record.load(_ctx.root / input), cost))
-    return 0
-
-
-@app.command(name="redundancy", group="Profile")
-def cmd_redundancy(*, input: File = record.FILE) -> int:
-    """Show how often hot functions get arguments they have just had."""
-    p = record.load(_ctx.root / input)
-    print(redundancy.show(p, redundancy.look(p, _ctx.root)))
-    return 0
-
-
 @app.command(name="build", group="Time")
 def cmd_build() -> int:
     """Build every program in experiments.toml."""
@@ -201,8 +162,8 @@ def cmd_run(
     return 0
 
 
-@app.command(name="results", group="Time")
-def cmd_results(*experiments: str) -> int:
+@app.command(name="report", group="Time")
+def cmd_report(*experiments: str) -> int:
     """Print each Experiment's table from its newest Run."""
     spec = Experiments.load(_ctx.root / "experiments.toml")
     results = _ctx.root / "results" / _ctx.machine

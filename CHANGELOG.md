@@ -6,11 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- `lean-perf record` and `lean-perf report` work like `perf record` and `perf
-  report` and tell the costs of Lean's runtime apart from the program's own
-  code. `lean-perf redundancy` shows which hot functions get arguments they have just
-  had. Each number names its source, and what the machine can't measure is listed.
-  [Profiling](skills/lean-perf/references/profiling.md) says how to use them.
+- [How to see Lean's costs with `perf`](skills/lean-perf/references/tooling.md#where-the-time-goes),
+  though Lean's runtime is inlined.
 - [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md), with the sizes
   measured in the case study.
 - `lean-perf costs <Module>` lists, function by function, where the costs of
@@ -55,8 +52,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The costs are named after Lean's runtime: `copy`, `alloc`, `box`, `rc`, `mt`,
   `closure` and `nat`, in place of `copies`, `data`, `abstractions`, `threads`
   and `nat`.
-- `lean-perf report`, which printed an Experiment's table, is now `lean-perf
-  results`.
 
 ### Fixed
 

@@ -36,7 +36,7 @@ Report what you tried and dropped too.
 No tool can say that a program is as fast as it can be. Before you stop, know
 where the remaining time goes, how far the program is from a lower bound you wrote,
 and which other design you ruled out and why. Report those three.
-[references/profiling.md](references/profiling.md) shows how to find them.
+[references/tooling.md](references/tooling.md#where-the-time-goes) shows how to see the first.
 
 ## The tool
 
@@ -52,12 +52,6 @@ says what gets around each. Add a function's name to read its IR.
   its cost grows with the data.
 - It reads one module and follows no call into another. A copy it can't see is
   still possible: `dbgTraceIfShared` settles it at run time.
-
-**`lean-perf record -- <program>`** and **`lean-perf report`** show where the time
-goes, as `perf` does, and tell the costs of Lean's runtime apart from your code.
-**`lean-perf redundancy`** shows which hot functions get arguments they have just had.
-They need Linux with perf, valgrind, gdb and llvm-symbolizer, which the flake
-brings: `nix develop github:odysseus0/lean-perf`.
 
 **`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
 fields are erased, which sit in the object as scalars and at which byte, which
@@ -98,7 +92,5 @@ their terms.
 - [references/lean-costs.md](references/lean-costs.md): where compiled Lean
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
-- [references/profiling.md](references/profiling.md): from a slow program to a
-  faster one, what each column means, and what other tools are for.
-- [references/tooling.md](references/tooling.md): how to print each stage from
-  Lean to assembly.
+- [references/tooling.md](references/tooling.md): how to see where the time
+  goes with `perf`, and how to print each stage from Lean to assembly.

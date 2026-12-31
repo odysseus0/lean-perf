@@ -3,8 +3,8 @@
 Lean's compiler hides some costs that C, C++ or Rust would show in the types.
 These are the general ones, checked on `nightly-2026-12-15`. Each says what
 Lean does, which programs it touches, how to see it, and what gets around it.
-`lean-perf costs <Module>` finds them in compiled code, and `lean-perf report` in
-a running program. Both name them after the functions of Lean's runtime.
+`lean-perf costs <Module>` finds them in compiled code and names
+them after the functions of Lean's runtime. [`perf`](tooling.md#where-the-time-goes) shows what they take.
 
 They describe the current compiler and will age. The Lean team
 [plans](https://lean-lang.org/fro/roadmap/y4-1) stack-allocated objects,
