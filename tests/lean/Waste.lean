@@ -123,6 +123,22 @@ that may keep the old ones, so both must exist. -/
     readTogether table mask n (i + 1) (next x) (sum + (table.uget j (inRange _)).toUInt64)
   else sum
 
+/-! Filter: write down the numbers that pass a test. Whether one passes can't be guessed; the twin
+always writes, and moves on only past a number that passed. -/
+@[noinline] partial def keepIf (n i x : UInt64) (out : ByteArray) (at_ sum : UInt64) : UInt64 :=
+  if i < n then
+    if (x >>> 40) &&& 1 == 0 then
+      keepIf n (i + 1) (next x) (out.uset (at_ &&& 0xFFFF).toUSize (x >>> 32).toUInt8 (inRange _)) (at_ + 1) (sum ^^^ x)
+    else keepIf n (i + 1) (next x) out at_ sum
+  else at_ + sum + (out.get! 7).toUInt64
+
+@[noinline] partial def keepAlways (n i x : UInt64) (out : ByteArray) (at_ sum : UInt64) : UInt64 :=
+  if i < n then
+    let keep := ((x >>> 40) &&& 1) ^^^ 1
+    keepAlways n (i + 1) (next x) (out.uset (at_ &&& 0xFFFF).toUSize (x >>> 32).toUInt8 (inRange _)) (at_ + keep)
+      (sum ^^^ (x &&& (0 - keep)))
+  else at_ + sum + (out.get! 7).toUInt64
+
 /-! Tasks: four of them read one table. Each read counts a reference to it, or borrows it. -/
 @[noinline, export waste_read_owned] def readOwned (table : ByteArray) (i : UInt64) : UInt64 :=
   (table.uget (i &&& 0xFF).toUSize (inRange _)).toUInt64
@@ -159,6 +175,8 @@ def main (args : List String) : IO UInt32 := do
     | "scaling-clean" => pure s!"{dedupTable n 0 (zeros 65536) 0}"
     | "waiting" => pure s!"{readChained (zeros 67108864) 0x3FFFFFF n 0 1 0}"
     | "waiting-clean" => pure s!"{readTogether (zeros 67108864) 0x3FFFFFF n 0 1 0}"
+    | "guesses" => pure s!"{keepIf n 0 1 (zeros 65536) 0 0}"
+    | "guesses-clean" => pure s!"{keepAlways n 0 1 (zeros 65536) 0 0}"
     | "threads" => let table := zeros (min count 256); pure s!"{inTasks fun i => readsOwned table (n / 4) i}"
     | "threads-clean" => let table := zeros (min count 256); pure s!"{inTasks fun i => readsBorrowed table (n / 4) i}"
     | _ => return 1

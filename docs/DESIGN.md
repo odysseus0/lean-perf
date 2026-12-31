@@ -108,6 +108,12 @@ program as shipped; leanprof measures an instrumented build.
 the instructions and 3% of the time in a program that mostly waits for memory,
 and `Nat` checks can hide behind the same misses the other way round.
 
+**Wrong guesses at branches** have a check of their own, since `waiting` counts them
+as part of the least time: a filter that lost 64% of its time to them passed
+every other check but the floor. Callgrind simulates a simple predictor, and real ones do
+better, so a low simulated count passes and a high one stays OPEN. Only the
+processor's own counter can fail a program.
+
 **Limits.** 5% because a search may stop when the next gain is under that.
 The least time of `waiting` assumes that nothing depends on anything else,
 which no program reaches; 2.5 times it was chosen on the programs in

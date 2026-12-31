@@ -24,6 +24,8 @@ values, and a wide scalar such as `UInt64` or `Float` gets
 - **See it:** `data` in `lean-perf costs`; `lean-perf layout` for the pointers
   and bytes of one type; `lean_alloc_ctor` and `lean_box_uint64` in the generated C;
   cache misses that grow with the data.
+- **Watch for:** a record rebuilt to change one counter, which can allocate on
+  every step. Keep the counter as an argument of the loop.
 - **Gets around it:** scalars and one-field structures, which stay unboxed;
   several small fields packed into one word; `ByteArray` or `FloatArray` for
   bulk data, read a word at a time where the release has it
@@ -62,6 +64,7 @@ between functions are free only when the compiler inlines or specialises them
 away. When it does not, a function argument becomes an indirect call, a list
 or array made to be looped over once is really built, and a `for` loop with
 several mutable variables may allocate a tuple for them on each iteration.
+A local function that uses variables around it can become a closure on the heap.
 A decimal literal such as `0.001` is a call to `Float.ofScientific`, made again
 on every turn of the loop it stands in.
 

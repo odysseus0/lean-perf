@@ -106,7 +106,7 @@ nix develop github:odysseus0/lean-perf
 lean-perf audit
 ```
 
-It checks the build, Lean's hidden costs, growth, repeated work and waiting for
+It checks the build, Lean's hidden costs, growth, repeated work, wrong guesses at branches and waiting for
 memory, and lists what time is left to explain. [The runbook](skills/lean-perf/references/audit.md)
 says what to do about each line.
 

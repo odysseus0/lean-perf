@@ -1,0 +1,8 @@
+unit = "items"
+run = ".lake/build/bin/waste guesses-clean 250000000"
+small = ".lake/build/bin/waste guesses-clean 200000"
+count = ".lake/build/bin/waste guesses-clean 400000"
+calls = ".lake/build/bin/waste-calls guesses-clean 400000"
+
+[needed]
+"keepAlways" = "the arithmetic of the step"

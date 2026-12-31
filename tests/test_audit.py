@@ -26,12 +26,16 @@ PLANTED = {
     "threads": {"threads"},
     "repeats": {"repeats"},
     "literal": {"repeats"},
+    "guesses": {"guesses"},
     "waiting": {"waiting"},
 }
 
 
 def recorded(case: str) -> tuple[Evidence, Plan]:
     evidence = Evidence.model_validate_json((AUDITS / f"{case}.json").read_text())
+    if case == "guesses":
+        # Recorded where the processor's counter was hidden: half of the guesses are wrong.
+        evidence.guessed = {"run": 32_000_000, "small": 100_000}
     return evidence, Plan.load(AUDITS / f"{case}.toml")
 
 
@@ -111,6 +115,31 @@ def test_the_floor_passes_within_its_limit(times: float):
         assert status["floor"] == ("PASS" if times < plan.limits.floor else "FAIL")
 
 
+def test_simulated_wrong_guesses_only_leave_the_question_open():
+    e, plan = recorded("guesses")
+    e = e.model_copy(update={"guessed": {}})
+    status = {f.check: f.status for f in audit.judge(e, plan, ROOT)}
+    assert status["guesses"] == "OPEN"
+
+
+@pytest.mark.parametrize(
+    ("printed", "wrong"),
+    [
+        ("123,,branch-misses:u,100,100.00,,", 123),
+        ("5,,cpu_core/branch-misses/u,1,50.00,,\n7,,cpu_atom/branch-misses/u,1,50.00,,", 12),
+        ("<not supported>,,branch-misses:u,0,100.00,,", None),
+    ],
+)
+def test_wrong_guesses_are_read_from_perf(
+    printed: str, wrong: int | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    perf = tmp_path / "perf"
+    perf.write_text(f"#!/bin/sh\ncat >&2 <<'END'\n{printed}\nEND\n")
+    perf.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{tmp_path}:/usr/bin:/bin")
+    assert audit._guessed("app", tmp_path) == wrong
+
+
 def test_arguments_seen_only_in_part_leave_repeats_open():
     e, plan = finished()
     seen = {"f": Repeats(share=0.9, calls=2000, different=1000, partly=True)}
@@ -174,6 +203,7 @@ fn=(2)
     assert p.calls == {("l_f", "lean_apply_1"): 3}
     assert p.inside == {("l_f", "lean_apply_1"): 40}
     assert p.sites["lean_apply_1"] == {0x14: 3}
+    assert p.wrong == {("/bin/app", 0x90): 1}
 
 
 @pytest.mark.parametrize(

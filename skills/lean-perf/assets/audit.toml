@@ -29,6 +29,7 @@ small = ".lake/build/bin/app small.txt"
 # why = "one lookup for each item, in batches, in a table of the same size"
 
 # Functions that `left` or `repeats` names and you decided to keep, each with the reason.
+# `guesses` takes a reason too, for branches that can't be guessed or removed.
 [needed]
 # "parse in main" = "one pass over the bytes, 1.1 instructions a byte"
 
@@ -37,6 +38,7 @@ small = ".lake/build/bin/app small.txt"
 # time = 0.05           # share of the time that one waste may take
 # instructions = 0.10   # the same for instructions
 # growth = 1.1          # instructions grow as units to this power
+# guesses = 0.10        # share of the time that wrong guesses at branches may take
 # waiting = 2.5         # times the least that its instructions and misses can take
 # floor = 1.10          # times the floor
 

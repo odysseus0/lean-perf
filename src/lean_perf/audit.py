@@ -106,6 +106,7 @@ class Limits(_Model):
     # They cost less than their share where the program waits for memory.
     instructions: float = 0.10
     growth: float = 1.1
+    guesses: float = 0.10
     waiting: float = 2.5
     floor: float = 1.10
 
@@ -199,6 +200,8 @@ class Evidence(_Model):
     repeats: dict[str, Repeats] | None = None
     every_call: bool = False
     machine: Machine | None = None
+    # Wrong guesses the processor counted in `run` and `small`; empty where it has no counter.
+    guessed: dict[str, int] = {}
     floors: dict[str, Timing] = {}
 
 
@@ -290,6 +293,18 @@ def _sampled(command: str, root: Path, folder: Path) -> Counter[tuple[str, int]]
     return profile.samples(
         _output(["perf", "script", "-i", data, "-F", "ip,sym,dso,dsoff"], root, "perf")
     )
+
+
+def _guessed(command: str, root: Path) -> int | None:
+    """Wrong guesses as the processor counts them. Most virtual machines hide the counter."""
+    p = subprocess.run(
+        ["perf", "stat", "-x", ",", "-e", "branch-misses:u", *shlex.split(command)],
+        cwd=root, capture_output=True, text=True, errors="replace", timeout=LONGEST,
+    )  # fmt: skip
+    # A processor with two kinds of core prints a line for each.
+    lines = [line.split(",") for line in p.stderr.splitlines() if "branch-misses" in line]
+    counts = [int(fields[0]) for fields in lines if fields[0].isdigit()]
+    return sum(counts) if p.returncode == 0 and counts else None
 
 
 def _machine(memory: float, folder: Path) -> Machine | None:
@@ -516,6 +531,9 @@ def gather(root: Path, plan: Plan) -> Evidence:
         folder = Path(tmp)
         e.sampled = bool(shutil.which("perf"))
         samples = _sampled(plan.run, root, folder) if e.sampled else Counter()
+        if e.sampled:
+            guessed = {k: _guessed(c, root) for k, c in commands.items()}
+            e.guessed = {k: n for k, n in guessed.items() if n is not None}
         e.machine = _machine(e.run.memory, folder)
         jobs = counted | ({"calls": plan.calls} if plan.calls else {})
         with ThreadPoolExecutor(min(len(jobs), os.cpu_count() or 1)) as pool:
@@ -554,8 +572,16 @@ def gather(root: Path, plan: Plan) -> Evidence:
         found = hosts[kind] + reader.callers(kind)
         if kind == "nat":
             found += reader.nat_operations()
-        e.where[kind] = [_shown(f) for f, n in found.most_common(3) if 10 * n >= found.total()]
+        e.where[kind] = _most(found)
+    wrong: Counter[str] = Counter()
+    for key, n in p.wrong.items():
+        wrong[reader.host(reader.chain(key))] += n
+    e.where["guesses"] = _most(wrong)
     return e
+
+
+def _most(found: Counter[str]) -> list[str]:
+    return [_shown(f) for f, n in found.most_common(3) if f and 10 * n >= found.total()]
 
 
 def _shown(function: str) -> str:
@@ -638,7 +664,10 @@ def _measurement(e: Evidence) -> Finding:
         else "the same count in every run"
     )
     return Finding(
-        name, "PASS", f"optimized build, assertions off, {same} ({e.run.units} {e.unit})"
+        name,
+        "PASS",
+        f"optimized build, assertions off, {same} ({e.run.units} {e.unit}), "
+        f"{e.run.memory / 1e6:.0f} MB at the peak",
     )
 
 
@@ -710,6 +739,33 @@ def _repeated(e: Evidence, plan: Plan) -> Finding:
     )
 
 
+def _guesses(e: Evidence, plan: Plan) -> Finding:
+    if e.machine is None:
+        return Finding("guesses", "OPEN", "not looked at: it needs a C compiler.")
+    assert e.run
+    counted = "run" in e.guessed and (e.start is None or "small" in e.guessed)
+    if counted:
+        wrong, units = e.guessed["run"], e.run.units
+        if e.start:
+            wrong, units = wrong - e.guessed["small"], units - e.start.units
+        n = max(wrong, 0) / units
+    else:
+        n = _per_unit(e, lambda r: r.mispredicts)
+    share = n * e.machine.mispredict / max(_nanoseconds(e.run, e.start), 1e-9)
+    text = f"{n:.3g} branches guessed wrong per unit, about {min(share, 1):.0%} of the time"
+    if share < plan.limits.guesses:
+        return Finding("guesses", "PASS", text)
+    if reason := plan.needed.get("guesses"):
+        return Finding("guesses", "PASS", f"{text}: {reason}")
+    if e.where.get("guesses"):
+        text += f"; in {', '.join(e.where['guesses'])}"
+    text += ". Compute both answers and select one, or sort the cases first"
+    if counted:
+        return Finding("guesses", "FAIL", text)
+    return Finding("guesses", "OPEN", f"{text}. This is a simulated count, and a real processor guesses better: "
+                   "run the audit where `perf stat -e branch-misses` works.")  # fmt: skip
+
+
 def _waiting(e: Evidence, plan: Plan) -> Finding:
     if e.machine is None:
         return Finding("waiting", "OPEN", "not looked at: it needs a C compiler.")
@@ -776,7 +832,7 @@ def judge(e: Evidence, plan: Plan, root: Path) -> list[Finding]:
     first = _measurement(e)
     if e.large is None or first.status == "FAIL":
         return [first]
-    general = (_scaling, _repeated, _waiting, _floor, _left)
+    general = (_scaling, _repeated, _guesses, _waiting, _floor, _left)
     return [first, *(_cost(e, plan, k) for k in COSTS), *(rule(e, plan) for rule in general),
             *(_own(c, e, root) for c in plan.check)]  # fmt: skip
 
@@ -794,4 +850,4 @@ def verdict(findings: list[Finding]) -> tuple[int, str]:
         return 1, f"NOT OPTIMIZED: {', '.join(failed)}."
     if still:
         return 2, f"UNDECIDED: nothing failed, but {', '.join(still)} still open."
-    return 0, "OPTIMIZED: every check passed."
+    return 0, "OPTIMIZED: every check passed. This holds for this algorithm and data layout."

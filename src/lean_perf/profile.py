@@ -25,7 +25,7 @@ EVENTS = ("Ir", "DLmr", "Bcm")
 
 @dataclass
 class Profile:
-    """`at` and `samples` go by (object file, address in it)."""
+    """`at`, `wrong` (branches guessed wrong) and `samples` go by (object file, address in it)."""
 
     program: str
     totals: dict[str, int]
@@ -34,6 +34,7 @@ class Profile:
     calls: Counter[tuple[str, str]]
     inside: Counter[tuple[str, str]]
     sites: dict[str, Counter[int]]
+    wrong: Counter[tuple[str, int]] = field(default_factory=Counter)
     samples: Counter[tuple[str, int]] = field(default_factory=Counter)
 
 
@@ -78,9 +79,11 @@ def callgrind(text: str, program: str) -> Profile:
                 calling = 0
                 now["cob"] = ""
                 continue
+            key = (now["ob"], address)
             for event, cost in zip(order, costs, strict=False):
                 totals[event] += cost
-            key = (now["ob"], address)
+                if event == "Bcm" and cost:
+                    out.wrong[key] += cost
             out.at[key] += costs[0] if costs else 0
             out.function[key] = plain(now["fn"])
     out.totals = {e: totals[e] for e in EVENTS}

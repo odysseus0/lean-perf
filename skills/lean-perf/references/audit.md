@@ -27,6 +27,7 @@ this page is the checklist, and `lean-perf audit` runs it.
 | `copies`, `data`, `abstractions`, `nat`, `threads` | How much goes to each [cost of Lean](lean-costs.md)? | Read that section. For all but `nat`, [`leanprof run --allocs --counters --frees`](https://github.com/lambdaclass/leanprof) names the line, and `leanprof explain` the reason for a copy |
 | `scaling` | Does one more unit cost the same on a larger input? | Look for a copy, a list searched from the start, or a loop inside the loop |
 | `repeats` | Does a hot function get inputs it has just had? | Keep the result, or compute it once outside the loop |
+| `guesses` | Does the processor often guess a branch wrong? | Compute both answers and select one, always write and move on only if it counts, or sort the cases first. Without a hardware counter, as in most virtual machines, a high count is simulated and stays OPEN |
 | `waiting` | Is the time near what its instructions and cache misses need? | Compute a batch of addresses first, then read them together |
 | `floor` | How far is it from the part that no version can avoid? | The gap has a name in one of the other checks or in `left` |
 | `left` | What does all the other time go to? | Remove it, or write down why it must be there |
@@ -46,7 +47,14 @@ each unit, and not "it is the main loop".
 
 ## What it can't see
 
-- **A better algorithm.** It says how well this one is carried out.
+- **A better algorithm or data layout.** OPTIMIZED means that this one is carried
+  out well. Model checkers that kept one bit for each case and worked on 64 at once
+  became 5 to 60 times faster, and the version before can pass every check. Ask
+  first whether the work can be packed that way, and write the floor for the
+  best layout you know.
+- **What a faster loop costs elsewhere.** A larger table made one loop faster and
+  its small input 41% slower overall. Time the whole program on small and large
+  inputs with `lean-perf compare`, which also shows the peak memory.
 - **Repeated work that is far apart.** It reads 2,000 calls in a row of each
   hot function. Without `calls`, it can't see functions that the C
   compiler merged into their caller, and says so.
