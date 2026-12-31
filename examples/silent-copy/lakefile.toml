@@ -1,6 +1,0 @@
-name = "silentCopy"
-defaultTargets = ["tally"]
-
-[[lean_exe]]
-name = "tally"
-root = "Tally"

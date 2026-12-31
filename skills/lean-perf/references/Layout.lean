@@ -6,7 +6,7 @@ value; `#layout (depth := 4) T` follows four. Checked on Lean 4.37.1.
 
 Field order, offsets, tags and erasure come from the compiler (`getCtorLayout`, `toImpureType`,
 `hasTrivialImpureStructure?`). The sizes of headers, boxes and built-in types come from `lean.h`.
-`tests/lean/Layouts.lean` compares both with a running program.
+`tests/lean/Layouts.lean`, in the repository, compares both with a running program.
 -/
 
 open Lean Meta Elab Command Compiler LCNF

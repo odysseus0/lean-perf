@@ -15,17 +15,16 @@ A change counts only when all of these are true.
 
 - **It does the same work.** The output, or a count that would expose skipped
   work such as the number of states found, matches the original on every run
-  you time. `lean-perf compare` checks this. A proof that covers the change
+  you time. `leanprof measure-pair` checks this. A proof that covers the change
   also counts.
 - **The gain survives a second set of runs** taken after you chose the change,
-  with old and new alternating, and its 95% interval excludes 1. One
-  `lean-perf compare` is one such set.
+  with old and new alternating, and its 95% interval leaves out zero change. One
+  `leanprof measure-pair` is one such set.
 - **The gain reaches the user.** It shows in the time of the whole program, on
   an input you did not tune on.
 - **An explanation is checked where it would show.** If you say a value is no
-  longer boxed, the compiler's output shows it: `lean-perf costs <Module>
-  <function>` prints it. Without that, report the speedup and leave the cause
-  open.
+  longer boxed, the [compiler's output](references/tooling.md)
+  shows it. Without that, report the speedup and leave the cause open.
 - **Every part of the final patch still pays.** Take each part out and compare
   again; drop the ones that change nothing.
 
@@ -38,54 +37,14 @@ where the remaining time goes, how far the program is from a lower bound you wro
 and which other design you ruled out and why. Report those three.
 [references/tooling.md](references/tooling.md#where-the-time-goes) shows how to see the first.
 
-## The tool
+## The tools
 
-Install with `uv tool install git+https://github.com/odysseus0/lean-perf`, and
-run it in the Lake project.
-
-**`lean-perf costs <Module>`** lists, for each function a loop runs, where the
-costs of compiled Lean appear. [references/lean-costs.md](references/lean-costs.md)
-says what gets around each. Add a function's name to read its IR.
-
-- It shows where a cost is, not how much time it takes. A profiler shows which
-  functions matter; a `copy` line inside a loop is worth a look first, since
-  its cost grows with the data.
-- It reads one module and follows no call into another. A copy it can't see is
-  still possible: `dbgTraceIfShared` settles it at run time.
-
-**`lean-perf layout <Module> "<Type>"`** prints how a type is stored: which
-fields are erased, which sit in the object as scalars and at which byte, which
-are pointers and to what, and the heap objects and bytes of one value.
-
-- `Fin 3 = Nat` means that one field is left at run time and is stored in place
-  of the structure.
-- *at least* means that the rest depends on the value: the capacity of an
-  array, the length of a string, a number too big for a word, the constructor
-  that was used, or pointers past `--depth`.
-- The totals assume that nothing is shared. A value that points to one object
-  twice needs less.
-
-**`lean-perf compare "<old command>" "<new command>"`** times the two in random
-alternation. Keep the old binary: `cp .lake/build/bin/app /tmp/app-old`.
-
-- `--counts states,depth` compares those `key=value` fields when the full
-  output includes times. Exit code 1 means the two did different work. A
-  program that prints nothing can't be checked: make it print a count.
-- *inconclusive* means this run can't tell. Raise `--rounds`, or use an input
-  that runs longer; process start-up hides a gain in a program of a few
-  milliseconds.
-- `--metric ns_per_item` compares a number the program prints. `--metric cpu`
-  compares CPU time, which helps on a busy machine but hides waiting.
-- Peak memory is printed too. A table made larger in advance can buy its speed
-  there, so report both.
-
-**`lean-perf run` and `check`** are for numbers you publish: experiments on
-isolated cores with hardware counters, and a check that fails when a stated
-number or a statement about compiled code stops being true. The
-[example](https://github.com/odysseus0/lean-perf/tree/main/examples/silent-copy)
-has one of each file they read, and the
-[glossary](https://github.com/odysseus0/lean-perf/blob/main/docs/GLOSSARY.md)
-their terms.
+- [`perf`](references/tooling.md#where-the-time-goes): where the time goes, with
+  Lean's runtime told apart from your code.
+- [leanprof](https://github.com/lambdaclass/leanprof): which line copies or
+  allocates, and why. It also [times two versions](references/tooling.md#whether-a-change-helped).
+- [`#layout`](references/tooling.md#how-a-type-is-stored): how a type is stored,
+  and how many pointers lead to its data.
 
 ## References
 
@@ -93,4 +52,5 @@ their terms.
   is slow today, how to see each cost, and what gets around it. It describes
   the December 2026 compiler, so trust the generated code over it.
 - [references/tooling.md](references/tooling.md): how to see where the time
-  goes with `perf`, and how to print each stage from Lean to assembly.
+  goes, how a type is stored and whether a change helped, and how to print each
+  stage from Lean to assembly.
