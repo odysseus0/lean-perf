@@ -8,6 +8,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - [Where compiled Lean is slow today](skills/lean-perf/references/lean-costs.md).
 - [How to see it](skills/lean-perf/references/tooling.md) with `perf` and leanprof.
+- What each compiler stage can catch, and its sign, on the skill's main page.
+- Three costs: signed literals looked up on each use, array data that starts 24
+  bytes in, and arrays filled twice.
 - `#layout`, a Lean command that prints how a type is stored, in one file:
   `skills/lean-perf/references/Layout.lean`. It was `lean-perf layout`.
 - A [case study](docs/lean-model-checker.md) with measured results.

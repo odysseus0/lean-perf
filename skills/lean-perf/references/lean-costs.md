@@ -86,6 +86,43 @@ also what indices and sizes use, so it enters loops that never mention it.
 - **Gets around it:** `USize` or fixed-width integers in the loop; a bound
   passed as a proof, which is erased, in place of a check at run time.
 
+## Some constants are looked up on each use
+
+A literal of type `Int8` to `Int64` is not compiled to a number. It becomes a
+global that is filled in on first use, and every use checks whether that has
+happened. The C compiler can't see the value either, so `x * 128` stays a
+multiplication. In a loop of one multiplication, one addition and one
+subtraction, this took 309 ms in place of 61. `UInt64` and `USize` literals
+are fine.
+
+- **Touches:** signed arithmetic in tight loops, such as decoding or sums that
+  start from 0.
+- **See it:** a name ending in `_closed_0` in the IR, `lean_uint64_once` in the C.
+- **Gets around it:** `(128 : UInt64).toInt64`, which compiles to the number
+  and equals the literal by `rfl`; or the constant passed in as an argument.
+
+## Array data starts 24 bytes in
+
+The header of a `ByteArray` or `FloatArray` takes 24 bytes. If you store
+16- or 32-byte groups from offset 0, some 16-byte reads and writes cross a
+64-byte cache line, and those are slower.
+
+- **Touches:** vectorised loops over a `ByteArray`. Reads of 8 bytes at multiples of 8 never cross.
+- **See it:** no compiler stage shows it. Move the data by 8 bytes and time the loop again. Two loops over 32-byte
+  groups went from 19.1 to 13.4 ms and from 11.2 to 8.0.
+- **Gets around it:** leave the first 8 bytes unused, inside the array type, so
+  that its users don't see it.
+
+## A new array is filled before you fill it
+
+Lean can't hand out memory that holds nothing, so an array made to be
+filled is first written with a default value.
+
+- **Touches:** loops that make a large array on every turn.
+- **See it:** `replicate` in the source, followed by a write to every slot.
+- **Gets around it:** start from zeros and write only the part in use; or keep
+  one array and use it again.
+
 ## Threads write to data they only read
 
 Taking and dropping a reference changes the object's count. Once an object is
@@ -103,7 +140,9 @@ updates copy it, even with one reference left.
 ## What this rests on
 
 The [model checker](https://github.com/odysseus0/lean-perf/blob/main/docs/lean-model-checker.md#what-each-lean-cost-came-to)
-ran into all five; its page has the size of each and the compiler output. The
+ran into five of them; its page has the size of each and the compiler output. The
+sections on constants, the 24 bytes and filling come from a second program, a
+check of a matrix certificate, on the same nightly. The
 copying and the loop allocations also turned up in
 [LambdaClass's compiler](https://blog.lambdaclass.com/leanprof-profiling-lean-4-programs-and-proofs).
 How much each costs depends on the program, so measure it in yours.

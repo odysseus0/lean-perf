@@ -23,6 +23,35 @@ you time anything. In Lean, two of its rules have a tool:
 
 Report what you tried and dropped too.
 
+## Look before you tune
+
+Once you know the hot loop, read what the compiler made of it, from the top
+of this table down. Go to the next stage only if this one looks clean and the
+loop is still slow. [tooling.md](references/tooling.md) has the command for
+each stage.
+
+| Stage | Catches | Sign in the hot loop |
+|---|---|---|
+| Source | [an array filled twice](references/lean-costs.md#a-new-array-is-filled-before-you-fill-it) | `replicate`, then a write to every slot |
+| IR | [records and wide numbers on the heap](references/lean-costs.md#data-lives-behind-pointers) | `ctor`, `proj`, `box`, `unbox` |
+| IR | [a constant looked up on each use](references/lean-costs.md#some-constants-are-looked-up-on-each-use) | a name ending in `_closed_0` where you wrote a number |
+| IR | [`Nat` arithmetic](references/lean-costs.md#the-default-number-type-is-not-a-machine-integer) | `Nat.add`, `Nat.decLt` |
+| IR | [a function that was not specialised](references/lean-costs.md#abstractions-cost-whatever-the-compiler-fails-to-remove) | `ap` |
+| IR | [a hidden copy](references/lean-costs.md#whether-an-update-copies-is-invisible) | `inc x` before an update of `x` |
+| Assembly | sums that could go two or more at a time | `add` where you expect `paddq` or `vpaddq` |
+| Timing only | [wide reads that cross cache lines](references/lean-costs.md#array-data-starts-24-bytes-in) | the loop gets faster when the data moves by 8 bytes |
+
+To list the signs in the IR of one hot function, here `step`, and of the loops
+the compiler split off from it:
+
+```sh
+lake lean Foo.lean -- -Dtrace.compiler.ir.result=true |
+  awk -v f=step '/^ *def /{name=$2; on=index(name, f) && !/_boxed|_closed_[0-9]+ :/}
+    on && /:= ([^ ]*_closed_[0-9]+;|(ctor|proj|box|unbox|ap|Nat)[^a-z])/{print name ": " $0}'
+```
+
+A sign in code that runs once costs nothing, so start from where the time goes.
+
 ## The tools
 
 - [`perf`](references/tooling.md#where-the-time-goes): where the time goes, with
