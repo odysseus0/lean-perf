@@ -76,7 +76,7 @@ function says which of the [costs](lean-costs.md) it is.
   `leanprof explain`. `leanprof explain --static` finds likely copies without
   running anything. An exact count slows the program, so use a small input.
 - For time lost to memory or to wrong guesses at branches: `perf stat --topdown`,
-  or `perf record -e branch-misses`. Most cloud machines hide the counters they
+  or `perf record -e branch-misses`. Many cloud machines hide the counters they
   need. There, `valgrind --tool=callgrind --branch-sim=yes --cache-sim=yes` simulates both.
 - A bare `leanc` needs `-O3 -DNDEBUG`. Without them Lean's assertions run, and
   no number means much.

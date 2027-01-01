@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `#layout`, a Lean command that prints how a type is stored, in one file:
   `skills/lean-perf/references/Layout.lean`. It was `lean-perf layout`.
 - A [case study](docs/lean-model-checker.md) with measured results.
+- Measuring performance, for any language, in `skills/lean-perf/references/measuring.md`.
+  The skill links to it and no longer states those rules itself.
 
 ### Changed
 

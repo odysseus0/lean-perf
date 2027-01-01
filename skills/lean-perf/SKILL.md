@@ -11,31 +11,17 @@ how deep to look.
 
 ## What must hold
 
-A change counts only when all of these are true.
+[Measuring performance](references/measuring.md) holds for any language: how to
+set up the measurement, when a gain counts, and when to stop. Read it before
+you time anything. In Lean, two of its rules have a tool:
 
-- **It does the same work.** The output, or a count that would expose skipped
-  work such as the number of states found, matches the original on every run
-  you time. `leanprof measure-pair` checks this. A proof that covers the change
-  also counts.
-- **The gain survives a second set of runs** taken after you chose the change,
-  with old and new alternating, and its 95% interval leaves out zero change. One
-  `leanprof measure-pair` is one such set.
-- **The gain reaches the user.** It shows in the time of the whole program, on
-  an input you did not tune on.
-- **An explanation is checked where it would show.** If you say a value is no
-  longer boxed, the [compiler's output](references/tooling.md)
-  shows it. Without that, report the speedup and leave the cause open.
-- **Every part of the final patch still pays.** Take each part out and compare
-  again; drop the ones that change nothing.
+- **The same work, timed in turns.** `leanprof measure-pair` alternates old and
+  new and [fails when the outputs differ](references/tooling.md#whether-a-change-helped).
+  One such run is one session.
+- **The cause, checked where it would show.** If you say a value is no longer
+  boxed, the [compiler's output](references/tooling.md) shows it.
 
 Report what you tried and dropped too.
-
-## When to stop
-
-No tool can say that a program is as fast as it can be. Before you stop, know
-where the remaining time goes, how far the program is from a lower bound you wrote,
-and which other design you ruled out and why. Report those three.
-[references/tooling.md](references/tooling.md#where-the-time-goes) shows how to see the first.
 
 ## The tools
 

@@ -68,5 +68,5 @@ it reaches, once the data is much larger than the last cache. To test the guess:
 4. Compare. A gap means prefetching, objects that share a cache line, or a
    pointer the count left out.
 
-Step 3 needs hardware counters, which cloud machines usually hide, so it needs
-bare hardware running Linux.
+Step 3 needs basic hardware counters under Linux. Many virtual machines offer
+them: `perf stat -e cache-misses true` says whether yours does.
