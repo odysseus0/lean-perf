@@ -78,6 +78,14 @@ function says which of the [costs](lean-costs.md) it is.
 - For time lost to memory or to wrong guesses at branches: `perf stat --topdown`,
   or `perf record -e branch-misses`. Many cloud machines hide the counters they
   need. There, `valgrind --tool=callgrind --branch-sim=yes --cache-sim=yes` simulates both.
+- Where `perf` is not installed, `valgrind --tool=callgrind` and then
+  `callgrind_annotate` count instructions by function and line. It runs tens of
+  times slower, so use a small input. If it stops on an instruction it doesn't
+  know, build without `-march=native`.
+- Freeing counts too. Lean frees a value after its last use, so a function that
+  uses its input last also pays for freeing it. With a million small arrays
+  that made a 4 ms loop take 19. To leave it out, use the input again
+  after you stop the clock.
 - A bare `leanc` needs `-O3 -DNDEBUG`. Without them Lean's assertions run, and
   no number means much.
 

@@ -11,6 +11,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - What each compiler stage can catch, and its sign, on the skill's main page.
 - Three costs: signed literals looked up on each use, array data that starts 24
   bytes in, and arrays filled twice.
+- How to profile where `perf` is not installed, and how freeing the input gets
+  into a timing.
 - `#layout`, a Lean command that prints how a type is stored, in one file:
   `skills/lean-perf/references/Layout.lean`. It was `lean-perf layout`.
 - A [case study](docs/lean-model-checker.md) with measured results.

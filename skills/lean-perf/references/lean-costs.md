@@ -92,8 +92,8 @@ A literal of type `Int8` to `Int64` is not compiled to a number. It becomes a
 global that is filled in on first use, and every use checks whether that has
 happened. The C compiler can't see the value either, so `x * 128` stays a
 multiplication. In a loop of one multiplication, one addition and one
-subtraction, this took 309 ms in place of 61. `UInt64` and `USize` literals
-are fine.
+subtraction, this took 309 ms in place of 61. Named constants such as
+`Int32.minValue` are looked up too. `UInt64` and `USize` literals are fine.
 
 - **Touches:** signed arithmetic in tight loops, such as decoding or sums that
   start from 0.
